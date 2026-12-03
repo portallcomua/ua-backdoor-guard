@@ -1,0 +1,35 @@
+name: Package marketing assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'marketing-assets/**'
+      - '.github/workflows/marketing-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build graphics and product page archive
+        run: |
+          set -euo pipefail
+          test -f marketing-assets/icon.svg
+          test -f marketing-assets/banner.svg
+          test -f marketing-assets/product-page.html
+          mkdir -p dist
+          cd marketing-assets
+          zip -qr ../dist/marketing-assets.zip .
+          cd ..
+          unzip -t dist/marketing-assets.zip
+      - name: Publish permanent archive in main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/marketing-assets.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish marketing assets archive"
+            git push
+          fi
