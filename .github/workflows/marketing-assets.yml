@@ -1,4 +1,5 @@
 name: Package marketing assets
+# Refresh product page and graphics bundle after the latest content update
 on:
   push:
     branches: [main]
