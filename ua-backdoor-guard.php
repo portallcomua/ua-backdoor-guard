@@ -2068,13 +2068,18 @@ if (!class_exists('UA_Tools_Admin_Promo', false)) {
             $ad = self::project_ad(absint($o['project_id'] ?? 0));
             $html = '';
             if ($ad) {
-                if (!empty($ad['banner_html'])) $html = wp_kses_post($ad['banner_html']);
-                elseif (!empty($ad['banner_image'])) $html = '<a href="' . esc_url($ad['target_url']) . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url($ad['banner_image']) . '" alt="" style="max-width:100%;height:auto"></a>';
+                if (!empty($ad['banner_html'])) {
+                    $html = wp_kses_post($ad['banner_html']);
+                    if (!empty($ad['target_url']) && stripos($html, '<a ') === false) $html = '<a href="' . esc_url($ad['target_url']) . '" target="_blank" rel="noopener noreferrer">' . $html . '</a>';
+                } elseif (!empty($ad['banner_image'])) $html = '<a href="' . esc_url($ad['target_url']) . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url($ad['banner_image']) . '" alt="" style="max-width:100%;height:auto"></a>';
             }
-            if (!$html && !empty($o['html'])) $html = current_user_can('unfiltered_html') ? $o['html'] : wp_kses_post($o['html']);
+            if (!$html && !empty($o['html'])) {
+                $html = current_user_can('unfiltered_html') ? $o['html'] : wp_kses_post($o['html']);
+                if (!empty($o['url']) && stripos($html, '<a ') === false) $html = '<a href="' . esc_url($o['url']) . '" target="_blank" rel="noopener noreferrer">' . $html . '</a>';
+            }
             if (!$html && !empty($o['image_id'])) {
                 $src = wp_get_attachment_image_url((int)$o['image_id'], 'large');
-                if ($src) $html = '<a href="' . esc_url($o['url'] ?? '') . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url($src) . '" alt="" style="max-width:100%;height:auto"></a>';
+                if ($src) { $img = '<img src="' . esc_url($src) . '" alt="" style="max-width:100%;height:auto">'; $html = !empty($o['url']) ? '<a href="' . esc_url($o['url']) . '" target="_blank" rel="noopener noreferrer">' . $img . '</a>' : $img; }
             }
             $uk = strpos((string)get_locale(), 'uk') === 0;
             echo '<div class="ua-tools-admin-promo" style="box-sizing:border-box;margin:24px 20px 12px 0;padding:14px 18px;background:#fff;border:1px solid #dcdcde;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap">';
