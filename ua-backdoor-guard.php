@@ -63,6 +63,16 @@ if (!function_exists('ua_backdoor_guard_checkout_url')) {
     }
 }
 
+
+if (!function_exists('ua_backdoor_guard_privat_url')) {
+    function ua_backdoor_guard_privat_url() {
+        $service = ua_backdoor_guard_paybox_service();
+        if (empty($service['privat_enabled']) || empty($service['privat_url'])) return '';
+        return esc_url_raw($service['privat_url']);
+    }
+}
+
+
 if (!function_exists('ua_backdoor_guard_pro_price')) {
     function ua_backdoor_guard_pro_price() {
         $service = ua_backdoor_guard_paybox_service();
@@ -769,21 +779,23 @@ final class UA_Backdoor_Guard {
                                 <strong><?php echo esc_html(get_option('admin_email')); ?></strong>
                             </p>
 
-                            <?php $checkout_url = ua_backdoor_guard_checkout_url(); ?>
-                            <?php if ($checkout_url && $pro_price): ?>
-                                <a href="<?php echo esc_url($checkout_url); ?>"
-                                   class="button button-primary"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   style="background:#135e96;border-color:#135e96;min-height:38px;line-height:36px;padding:0 18px;">
-                                    <?php echo strpos(get_locale(), 'uk') === 0 ? 'Придбати довічний PRO' : 'Buy Lifetime PRO'; ?>
-                                    — <?php echo esc_html($pro_price); ?>
-                                </a>
+                            <?php $checkout_url = ua_backdoor_guard_checkout_url(); $privat_url = ua_backdoor_guard_privat_url(); ?>
+                            <?php if (($checkout_url || $privat_url) && $pro_price): ?>
+                                <?php if ($checkout_url): ?>
+                                    <a href="<?php echo esc_url($checkout_url); ?>" class="button button-primary" target="_blank" rel="noopener noreferrer" style="background:#135e96;border-color:#135e96;min-height:38px;line-height:36px;padding:0 18px;">
+                                        <?php echo strpos(get_locale(), 'uk') === 0 ? 'Придбати через Freemius' : 'Buy with Freemius'; ?> — <?php echo esc_html($pro_price); ?>
+                                    </a>
+                                <?php endif; ?>
+                                <?php if ($privat_url): ?>
+                                    <a href="<?php echo esc_url($privat_url); ?>" class="button" target="_blank" rel="noopener noreferrer" style="min-height:38px;line-height:36px;padding:0 18px;">
+                                        <?php echo strpos(get_locale(), 'uk') === 0 ? 'Оплатити через Приват Конверт' : 'Pay with Privat Konvert'; ?>
+                                    </a>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <p style="color:#b32d2e;font-weight:600;">
                                     <?php echo strpos(get_locale(), 'uk') === 0
-                                        ? 'Оплата тимчасово недоступна: UA Pay Box ще не повернув ціну та/або посилання Freemius. Перевірте налаштування послуги UA Backdoor Guard у UA Pay Box.'
-                                        : 'Checkout is temporarily unavailable because UA Pay Box has not returned the Freemius price and/or checkout URL. Check the UA Backdoor Guard service settings in UA Pay Box.'; ?>
+                                        ? 'Оплата тимчасово недоступна: перевірте налаштування Freemius або Приват Конверта для UA Backdoor Guard у UA Pay Box.'
+                                        : 'Checkout is temporarily unavailable. Check the Freemius or Privat Konvert settings for UA Backdoor Guard in UA Pay Box.'; ?>
                                 </p>
                             <?php endif; ?>
 
