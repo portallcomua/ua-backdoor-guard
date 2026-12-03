@@ -1963,9 +1963,9 @@ if (!class_exists('UA_Tools_Admin_Promo', false)) {
         private static $items = array();
 
         public static function boot($slug, $title) {
-            $slug = sanitize_key($slug);
+            $slug = preg_replace('/[^a-z0-9_-]/', '', strtolower((string)$slug));
             if (!$slug || isset(self::$items[$slug])) return;
-            self::$items[$slug] = array('title' => sanitize_text_field($title));
+            self::$items[$slug] = array('title' => trim(strip_tags((string)$title)));
             add_action('admin_menu', function() use ($slug, $title) {
                 add_options_page(
                     $title . ' — ' . (strpos((string)get_locale(), 'uk') === 0 ? 'Реклама' : 'Promotion'),
@@ -1983,7 +1983,7 @@ if (!class_exists('UA_Tools_Admin_Promo', false)) {
             add_action('admin_footer', function() use ($slug) { UA_Tools_Admin_Promo::render_footer($slug); }, 99);
         }
 
-        private static function option_key($slug) { return 'ua_tools_admin_promo_' . sanitize_key($slug); }
+        private static function option_key($slug) { return 'ua_tools_admin_promo_' . preg_replace('/[^a-z0-9_-]/', '', strtolower((string)$slug)); }
 
         public static function settings_page($slug) {
             if (!current_user_can('manage_options')) wp_die('Access denied');
