@@ -34,6 +34,7 @@ jobs:
           cp ua-backdoor-guard.php README.md dist/ua-backdoor-guard/
           cd dist
           zip -r ua-backdoor-guard.zip ua-backdoor-guard
+          unzip -t ua-backdoor-guard.zip
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" ua-backdoor-guard.zip --repo "$GITHUB_REPOSITORY" --clobber
           else
