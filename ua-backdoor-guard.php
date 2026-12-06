@@ -882,6 +882,11 @@ final class UA_Backdoor_Guard {
                 );
 
                 self::render_summary_section(
+                    'Журнал сервера',
+                    $report['logs'] ?? array()
+                );
+
+                self::render_summary_section(
                     'Додаткові відомості',
                     $report['notes'] ?? array()
                 );
