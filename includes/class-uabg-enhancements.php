@@ -135,7 +135,7 @@ final class UABG_Enhancements {
 
     public static function settings_page() {
         if (!current_user_can('manage_options')) wp_die('Access denied');
-        $s=wp_parse_args(get_option('uabg_settings',array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,phtml,php5,php7,phar,pht,inc,htaccess,user.ini','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
+        $s=wp_parse_args(get_option('uabg_settings',array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,phtml,php5,php7,phar,pht,inc,htaccess,user.ini,jpg,jpeg,png,gif,ico','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
         $active=get_option('uabg_active_defense',1);
         $u=wp_upload_dir(); $apache=is_file(trailingslashit($u['basedir']).'.htaccess');
         echo '<div class="wrap"><h1>UA Backdoor Guard — Settings</h1><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="uabge_save">';
