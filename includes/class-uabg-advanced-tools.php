@@ -39,8 +39,11 @@ final class UABG_Advanced_Tools {
     }
     public static function ensure_schedule() {
         $s = self::settings();
+        $previous = get_option('uabg_advanced_schedule_mode', '');
         $next = wp_next_scheduled(self::CRON);
+        if ($previous === $s['schedule'] && ($s['schedule'] === 'off' || $next)) return;
         if ($next) wp_clear_scheduled_hook(self::CRON);
+        update_option('uabg_advanced_schedule_mode', $s['schedule'], false);
         if ($s['schedule'] === 'daily') wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', self::CRON);
         elseif ($s['schedule'] === 'weekly') wp_schedule_event(time() + HOUR_IN_SECONDS, 'uabg_weekly', self::CRON);
     }
