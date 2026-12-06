@@ -256,7 +256,7 @@ function uabg_check_github_update($transient) {
     }
 
     // Cache only after the correctly named installable ZIP is available.
-    set_transient('uabg_github_release_324', $release, 6 * HOUR_IN_SECONDS);
+    set_transient('uabg_github_release_' . str_replace('.', '_', UA_Backdoor_Guard::VERSION), $release, 6 * HOUR_IN_SECONDS);
 
     $obj = new stdClass();
 
@@ -411,27 +411,13 @@ final class UA_Backdoor_Guard {
      * =================================================== */
 
     private static function quarantine_dir() {
-
-        $dir = WP_CONTENT_DIR . '/' . self::QUARANTINE_DIR_NAME;
-
-        if (!is_dir($dir)) {
-            wp_mkdir_p($dir);
+        $dir=WP_CONTENT_DIR.'/'.self::QUARANTINE_DIR_NAME;
+        if(!is_dir($dir))wp_mkdir_p($dir);
+        if(is_dir($dir)){
+            if(!file_exists($dir.'/index.php'))file_put_contents($dir.'/index.php',"<?php http_response_code(404); exit;\n");
+            $rules="Options -Indexes\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n";
+            if(!is_file($dir.'/.htaccess')||file_get_contents($dir.'/.htaccess')!==$rules)file_put_contents($dir.'/.htaccess',$rules,LOCK_EX);
         }
-
-        if (is_dir($dir)) {
-
-            if (!file_exists($dir . '/index.php')) {
-                file_put_contents($dir . '/index.php', '<?php // Silence is golden.');
-            }
-
-            if (!file_exists($dir . '/.htaccess')) {
-                file_put_contents(
-                    $dir . '/.htaccess',
-                    "Options -Indexes\nDeny from all\n"
-                );
-            }
-        }
-
         return $dir;
     }
 
@@ -440,33 +426,8 @@ final class UA_Backdoor_Guard {
      * =================================================== */
 
     public static function active_defense() {
-
-        if (!get_option('uabg_active_defense', 1)) {
-            return;
-        }
-
-        $uri = isset($_SERVER['REQUEST_URI'])
-            ? wp_unslash($_SERVER['REQUEST_URI'])
-            : '';
-
-        if (
-            preg_match(
-                '/(?:union.*select|base64_decode|eval\(|<\?php|wp-config\.php)/i',
-                $uri
-            )
-        ) {
-            self::log_attack('Suspicious URI: ' . $uri);
-
-            wp_die(
-                'Access Denied. Security block.',
-                '403 Forbidden',
-                array('response' => 403)
-            );
-        }
-
-        if (strpos($uri, 'wp-config.php') !== false) {
-            wp_die('Access Denied.', '403 Forbidden', array('response' => 403));
-        }
+        // The dedicated UABG_Enhancements WAF performs normalized request inspection.
+        return;
     }
 
     public static function block_uploads_php() {
@@ -1529,135 +1490,35 @@ final class UA_Backdoor_Guard {
      * =================================================== */
 
     public static function handle_quarantine() {
-
-        if (!current_user_can('manage_options')) {
-            wp_die('Access Denied');
-        }
-
-        $path = isset($_POST['path'])
-            ? wp_unslash($_POST['path'])
-            : '';
-
-        check_admin_referer(
-            'uabg_quarantine_' . hash('sha256', $path)
-        );
-
-        $real = realpath($path);
-        $root = realpath(ABSPATH);
-
-        if (
-            !$real ||
-            !$root ||
-            strpos($real, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0 ||
-            !is_file($real)
-        ) {
-            wp_die('Invalid path');
-        }
-
-        $dir = self::quarantine_dir();
-
-        $id = gmdate('Ymd-His') . '-' .
-            substr(hash('sha256', $real), 0, 8);
-
-        $dest = $dir . '/' . $id . '.quarantined';
-
-        if (@rename($real, $dest)) {
-
-            file_put_contents(
-                $dir . '/' . $id . '.json',
-                wp_json_encode(
-                    array(
-                        'orig' => $real,
-                        'time' => time()
-                    )
-                )
-            );
-
-            wp_safe_redirect(
-                admin_url('admin.php?page=ua-backdoor-guard&quarantined=1')
-            );
-
-        } else {
-
-            wp_die('Не вдалося перемістити файл у карантин.');
-        }
-
-        exit;
+        if(!current_user_can('manage_options'))wp_die('Access Denied');
+        $path=isset($_POST['path'])?wp_unslash($_POST['path']):'';
+        check_admin_referer('uabg_quarantine_'.hash('sha256',$path));
+        $real=realpath($path);$root=realpath(ABSPATH);$plugin=realpath(dirname(__FILE__));
+        $critical=array('wp-config.php','index.php','wp-load.php','wp-settings.php','functions.php');
+        if(!$real||!$root||!is_file($real)||is_link($path)||strpos($real,rtrim($root,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)!==0||in_array(strtolower(basename($real)),$critical,true)||( $plugin && strpos($real,$plugin.DIRECTORY_SEPARATOR)===0))wp_die('Protected or invalid path; quarantine refused.');
+        $theme=wp_get_theme();$theme_functions=realpath(get_theme_file_path('functions.php'));
+        if($theme_functions&&$real===$theme_functions)wp_die('Active theme functions.php is protected.');
+        $dir=self::quarantine_dir();$id=gmdate('Ymd-His').'-'.substr(hash('sha256',$real.microtime(true)),0,10);$dest=$dir.'/'.$id.'.quarantined';
+        if(!@rename($real,$dest))wp_die('Unable to move file to quarantine.');
+        $meta=wp_json_encode(array('orig'=>$real,'time'=>time()));
+        if(false===file_put_contents($dir.'/'.$id.'.json',$meta,LOCK_EX)){@rename($dest,$real);wp_die('Unable to write quarantine metadata; original file restored.');}
+        wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard-quarantine&quarantined=1'));exit;
     }
 
     public static function handle_restore() {
-
-        if (!current_user_can('manage_options')) {
-            wp_die('Access Denied');
-        }
-
-        $file = isset($_POST['file'])
-            ? sanitize_file_name(wp_unslash($_POST['file']))
-            : '';
-
-        check_admin_referer('uabg_restore_' . $file);
-
-        $qdir = self::quarantine_dir();
-
-        $meta_file = $qdir . '/' . $file . '.json';
-
-        $meta = json_decode(
-            @file_get_contents($meta_file),
-            true
-        );
-
-        if (
-            $meta &&
-            !empty($meta['orig']) &&
-            strpos(
-                $meta['orig'],
-                rtrim(realpath(ABSPATH), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
-            ) === 0 &&
-            !file_exists($meta['orig']) &&
-            @rename(
-                $qdir . '/' . $file . '.quarantined',
-                $meta['orig']
-            )
-        ) {
-
-            unlink($meta_file);
-
-            wp_safe_redirect(
-                admin_url('admin.php?page=ua-backdoor-guard&restored=1')
-            );
-
-        } else {
-
-            wp_die('Не вдалося відновити файл.');
-        }
-
-        exit;
+        if(!current_user_can('manage_options'))wp_die('Access Denied');
+        $file=isset($_POST['file'])?sanitize_file_name(wp_unslash($_POST['file'])):'';
+        check_admin_referer('uabg_restore_'.$file);
+        $dir=self::quarantine_dir();$meta_file=$dir.'/'.$file.'.json';$meta=json_decode((string)@file_get_contents($meta_file),true);$root=realpath(ABSPATH);
+        $orig=!empty($meta['orig'])?wp_normalize_path($meta['orig']):'';
+        if(!$meta||!$root||!$orig||strpos($orig,trailingslashit(wp_normalize_path($root)))!==0||file_exists($orig)||!is_file($dir.'/'.$file.'.quarantined'))wp_die('Restore validation failed.');
+        wp_mkdir_p(dirname($orig));if(!@rename($dir.'/'.$file.'.quarantined',$orig))wp_die('Unable to restore file.');
+        @unlink($meta_file);wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard-quarantine&restored=1'));exit;
     }
 
     private static function list_quarantine_files() {
-
-        $res = array();
-
-        foreach (glob(self::quarantine_dir() . '/*.json') as $f) {
-
-            $meta = json_decode(file_get_contents($f), true);
-
-            if ($meta) {
-
-                $name = basename($f, '.json');
-
-                $quarantined = self::quarantine_dir() .
-                    '/' . $name . '.quarantined';
-
-                $res[] = array(
-                    'name' => $name,
-                    'size' => file_exists($quarantined)
-                        ? filesize($quarantined)
-                        : 0
-                );
-            }
-        }
-
+        $res=array();$dir=self::quarantine_dir();
+        foreach(glob($dir.'/*.json')?:array() as $f){$meta=json_decode((string)@file_get_contents($f),true);if(!$meta)continue;$id=basename($f,'.json');$q=$dir.'/'.$id.'.quarantined';$res[]=array('name'=>$id,'orig'=>$meta['orig']??'','time'=>(int)($meta['time']??0),'size'=>is_file($q)?filesize($q):0,'snippet'=>is_readable($q)?substr((string)file_get_contents($q),0,500):'');}
         return $res;
     }
 
