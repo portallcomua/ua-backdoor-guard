@@ -55,7 +55,7 @@ final class UABG_Enhancements {
         if (empty($u['basedir']) || !is_dir($u['basedir']) || !wp_is_writable($u['basedir'])) return;
         $file = trailingslashit($u['basedir']) . '.htaccess';
         $marker = '# UA Backdoor Guard - deny executable uploads';
-        $rules = "\n".$marker."\n<FilesMatch \"\\.(?i:php[0-9]*|phtml|phar|pht|inc)$\">\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n</FilesMatch>\n";
+        $rules = "\n".$marker."\n<FilesMatch \"\\.(?i:php[0-9]*|phtml|phar|pht|phps|inc)$\">\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n</FilesMatch>\n";
         $current = is_file($file) ? (string) @file_get_contents($file) : '';
         if (strpos($current, $marker) === false) @file_put_contents($file, $current.$rules, LOCK_EX);
     }
@@ -156,7 +156,7 @@ final class UABG_Enhancements {
 
     public static function settings_page() {
         if (!current_user_can('manage_options')) wp_die('Access denied');
-        $s=wp_parse_args(get_option('uabg_settings',array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,phtml,php5,php7,phar,pht,inc,htaccess,user.ini,jpg,jpeg,png,gif,ico','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
+        $s=wp_parse_args(get_option('uabg_settings',array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,php3,php4,php5,php7,php8,phtml,phar,pht,phps,inc,suspected,htaccess,user.ini,jpg,jpeg,png,gif,ico','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
         $active=get_option('uabg_active_defense',1);
         $u=wp_upload_dir(); $apache=is_file(trailingslashit($u['basedir']).'.htaccess');
         echo '<div class="wrap"><h1>UA Backdoor Guard — Settings</h1><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="uabge_save">';
