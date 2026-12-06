@@ -106,6 +106,8 @@ if (!function_exists('ua_backdoor_guard_is_pro')) {
         $code=(int)wp_remote_retrieve_response_code($response);$data=json_decode(wp_remote_retrieve_body($response),true);
         if(200!==$code||!is_array($data)||!array_key_exists('valid',$data))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
+        $domain=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));$fingerprint=hash('sha256',$domain);$bound=(string)get_option('uabg_paybox_domain_lock','');
+        if($new['valid']){if(!$bound){update_option('uabg_paybox_domain_lock',$fingerprint,false);}elseif(!hash_equals($bound,$fingerprint)){$new['valid']=false;$new['status']='domain_mismatch';}}
         update_option('uabg_paybox_email_status',$new,false);return $new['valid'];
     }
 }
