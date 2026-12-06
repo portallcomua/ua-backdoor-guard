@@ -1217,7 +1217,7 @@ final class UA_Backdoor_Guard {
         $state['offset']=(int)$state['offset']+$done;$state['updated']=time();
         $finished=feof($fh)||$state['offset']>=(int)$state['total'];fclose($fh);
         if($finished){
-            $state['running']=false;$report['admins']=self::scan_admins();$report['cron']=self::scan_cron();$report['database']=self::scan_database();$report['core_integrity']=self::scan_core_integrity();
+            $state['running']=false;$report['admins']=self::scan_admins();$report['cron']=self::scan_cron();$report['database']=self::scan_database();$report['core_integrity']=self::scan_core_integrity();$report['logs']=self::inspect_logs();
             if(!empty($state['free_scan_pending']))update_option(self::OPTION_FREE_SCANS,max(0,(int)get_option(self::OPTION_FREE_SCANS,self::FREE_SCAN_LIMIT)-1),false);
             @unlink($state['queue_file']);unset($state['queue_file']);
             usort($report['findings'],function($a,$b){$rank=array('critical'=>0,'warning'=>1,'info'=>2);return ($rank[$a['severity']]??2)<=>($rank[$b['severity']]??2);});
@@ -1230,31 +1230,29 @@ final class UA_Backdoor_Guard {
      * =================================================== */
 
     private static function inspect_file($path) {
-        $relative=self::relative_path($path); $name=strtolower(basename($path)); $ext=strtolower(pathinfo($name,PATHINFO_EXTENSION)); $size=@filesize($path); $findings=array();
-        $critical=array('wp-config.php','index.php','wp-load.php','wp-settings.php','functions.php');
-        $plugin_dir=realpath(dirname(__FILE__)); $real=realpath($path);
-        if($plugin_dir && $real && strpos($real,$plugin_dir.DIRECTORY_SEPARATOR)===0) return null;
-        $php_ext=in_array($ext,array('php','phtml','php5','php7','phar','pht','inc'),true);
-        if($php_ext && self::is_in_wp_root($path)){
+        $relative=self::relative_path($path);$name=strtolower(basename($path));$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));$size=@filesize($path);$findings=array();
+        $critical=array('wp-config.php','index.php','wp-load.php','wp-settings.php','functions.php');$plugin=realpath(dirname(__FILE__));$real=realpath($path);
+        if($plugin&&$real&&strpos($real,$plugin.DIRECTORY_SEPARATOR)===0)return null;
+        $php=in_array($ext,array('php','phtml','php5','php7','phar','pht','inc'),true);$config=in_array($name,array('.htaccess','.user.ini'),true);$image=in_array($ext,array('jpg','jpeg','png','gif','ico'),true);
+        if($php&&self::is_in_wp_root($path)){
             $known=array('index.php','wp-config.php','wp-load.php','wp-settings.php','wp-blog-header.php','wp-cron.php','wp-signup.php','wp-activate.php','wp-comments-post.php','wp-links-opml.php','wp-login.php','wp-mail.php','wp-trackback.php','xmlrpc.php','wp-config-sample.php');
-            if(!in_array($name,$known,true)) $findings[]=self::finding('critical',$relative,'Unexpected executable file in WordPress root.',$path,!in_array($name,$critical,true));
+            if(!in_array($name,$known,true))$findings[]=self::finding('critical',$relative,'Unexpected executable file in WordPress root.',$path,!in_array($name,$critical,true));
         }
-        if($php_ext && self::is_under_uploads($path)) $findings[]=self::finding('critical',$relative,'Executable PHP-like file in uploads.',$path,!in_array($name,$critical,true));
-        $config=in_array($name,array('.htaccess','.user.ini'),true);
-        if((($php_ext && $size>0 && $size<=4194304)||($config && $size>0 && $size<=524288)) && is_readable($path)){
+        if($php&&self::is_under_uploads($path))$findings[]=self::finding('critical',$relative,'Executable PHP-like file in uploads.',$path,!in_array($name,$critical,true));
+        if((($php&&$size>0&&$size<=4194304)||($config&&$size>0&&$size<=524288)||($image&&$size>0&&$size<=4194304))&&is_readable($path)){
             $content=@file_get_contents($path);
             if(is_string($content)){
+                if($image&&preg_match('/<\?(?:php|=)/i',$content))$findings[]=self::finding('critical',$relative,'PHP code embedded in an image file.',$path,true);
                 $rules=self::php_signature_rules();
-                if($config) $rules['dangerous PHP handler directive']=array('severity'=>'critical','pattern'=>'/(?:AddHandler|AddType)\s+[^\n]*php|auto_prepend_file|auto_append_file|php_value\s+auto_(?:prepend|append)_file/i');
-                foreach($rules as $label=>$rule) if(@preg_match($rule['pattern'],$content)) $findings[]=self::finding($rule['severity'],$relative,'Detected: '.$label,$path,!in_array($name,$critical,true));
-                if($php_ext && function_exists('token_get_all') && strpos($content,'<?')!==false){
-                    $tokens=token_get_all($content); $joined='';
-                    foreach($tokens as $token) $joined.=is_array($token)?$token[1]:$token;
-                    if(preg_match('/\b(?:gzinflate|str_rot13|base64_decode)\s*\(/i',$joined) && preg_match('/\b(?:eval|assert|create_function)\s*\(/i',$joined)) $findings[]=self::finding('critical',$relative,'Obfuscated dynamic code execution pattern.',$path,!in_array($name,$critical,true));
+                if($config)$rules['dangerous PHP handler directive']=array('severity'=>'critical','pattern'=>'/(?:AddHandler|AddType)\s+[^\n]*php|auto_prepend_file|auto_append_file|php_value\s+auto_(?:prepend|append)_file/i');
+                foreach($rules as $label=>$rule)if(@preg_match($rule['pattern'],$content))$findings[]=self::finding($rule['severity'],$relative,'Detected: '.$label,$path,!in_array($name,$critical,true));
+                if($php&&function_exists('token_get_all')&&strpos($content,'<?')!==false){
+                    $tokens=token_get_all($content);$joined='';foreach($tokens as $token)$joined.=is_array($token)?$token[1]:$token;
+                    if(preg_match('/\b(?:gzinflate|str_rot13|base64_decode)\s*\(/i',$joined)&&preg_match('/\b(?:eval|assert|create_function)\s*\(/i',$joined))$findings[]=self::finding('critical',$relative,'Obfuscated dynamic code execution pattern.',$path,!in_array($name,$critical,true));
                 }
             }
         }
-        return $findings ? $findings : null;
+        return $findings? $findings:null;
     }
 
     private static function php_signature_rules() {
@@ -1486,7 +1484,12 @@ final class UA_Backdoor_Guard {
     }
 
     private static function inspect_logs() {
-        return array('Перевірте access.log на сервері.');
+        $candidates=array();
+        $configured=ini_get('error_log');if($configured&&is_file($configured))$candidates[]=$configured;
+        foreach(array(ABSPATH.'error_log',WP_CONTENT_DIR.'/debug.log',ABSPATH.'access.log',ABSPATH.'logs/access.log') as $candidate)if(is_file($candidate))$candidates[]=$candidate;
+        $out=array();$candidates=array_unique($candidates);
+        foreach($candidates as $file){if(!is_readable($file)||filesize($file)>20*1024*1024)continue;$lines=@file($file,FILE_IGNORE_NEW_LINES);if(!is_array($lines))continue;$matches=0;foreach(array_slice($lines,-1000) as $line)if(preg_match('/(?:base64_decode|eval\\s*\\(|wp-config\\.php|\\.php\\s+HTTP|union\\s+select|shell_exec)/i',$line))$matches++;$out[]=basename($file).': '.$matches.' suspicious entries in last 1000 lines';}
+        return $out? $out:array('No readable standard access/error log found; configure the web server log path to enable log inspection.');
     }
 
     private static function environment_notes() {
