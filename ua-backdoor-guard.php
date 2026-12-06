@@ -983,9 +983,9 @@ final class UA_Backdoor_Guard {
 
                                 progressBar.style.width = pct + '%';
 
-                                progressText.innerText =
-                                    'Оброблено ' + offset + ' з ' + total +
-                                    ' (' + pct + '%)';
+                                progressText.innerText = res.data.phase === 'indexing'
+                                    ? 'Індексація файлів: ' + (res.data.indexed || 0) + ' знайдено'
+                                    : 'Оброблено ' + offset + ' з ' + total + ' (' + pct + '%)';
 
                                 if (res.data.running) {
                                     setTimeout(doBatch, 150);
@@ -1185,7 +1185,9 @@ final class UA_Backdoor_Guard {
             array(
                 'running' => !empty($state['running']),
                 'offset' => (int) ($state['offset'] ?? 0),
-                'total' => (int) ($state['total'] ?? 0)
+                'total' => (int) ($state['total'] ?? 0),
+                'phase' => isset($state['phase']) ? $state['phase'] : 'scanning',
+                'indexed' => (int) ($state['indexed'] ?? 0)
             )
         );
     }
