@@ -27,21 +27,20 @@ if (!defined('UABG_PAYBOX_SERVICE')) {
 /** Fetch safe product details and localized pricing from UA PayBox. */
 if (!function_exists('ua_backdoor_guard_paybox_service')) {
     function ua_backdoor_guard_paybox_service($force = false) {
-        $locale = get_locale();
-        $cache_key = 'uabg_paybox_service_' . md5($locale);
-        $cached = get_transient($cache_key);
-        if (!$force && is_array($cached)) return $cached;
-        $endpoint = add_query_arg(array('service' => UABG_PAYBOX_SERVICE, 'locale' => $locale), 'https://uaserver.pp.ua/wp-json/upb/v1/service');
-        $response = wp_remote_get($endpoint, array('timeout' => 12, 'redirection' => 2, 'headers' => array('Accept' => 'application/json')));
-        if (!is_wp_error($response) && 200 === (int) wp_remote_retrieve_response_code($response)) {
-            $data = json_decode(wp_remote_retrieve_body($response), true);
-            if (is_array($data) && !empty($data['url'])) {
-                $cache_ttl = !empty($data['price']) ? 12 * HOUR_IN_SECONDS : 10 * MINUTE_IN_SECONDS;
-                set_transient($cache_key, $data, $cache_ttl);
-                return $data;
-            }
+        $locale=get_locale();$cache_key='uabg_paybox_service_'.md5($locale);$cached=get_transient($cache_key);
+        if(!$force){
+            if(is_array($cached))return $cached;
+            $snapshot=get_option('uabg_paybox_service_snapshot_'.md5($locale),array());
+            if(!wp_next_scheduled('uabg_refresh_paybox_service',array($locale)))wp_schedule_single_event(time()+5,'uabg_refresh_paybox_service',array($locale));
+            return is_array($snapshot)?$snapshot:array();
         }
-        return is_array($cached) ? $cached : array();
+        $endpoint=add_query_arg(array('service'=>UABG_PAYBOX_SERVICE,'locale'=>$locale),'https://uaserver.pp.ua/wp-json/upb/v1/service');
+        $response=wp_remote_get($endpoint,array('timeout'=>8,'redirection'=>2,'headers'=>array('Accept'=>'application/json')));
+        if(!is_wp_error($response)&&200===(int)wp_remote_retrieve_response_code($response)){
+            $data=json_decode(wp_remote_retrieve_body($response),true);
+            if(is_array($data)&&!empty($data['url'])){$ttl=!empty($data['price'])?12*HOUR_IN_SECONDS:10*MINUTE_IN_SECONDS;set_transient($cache_key,$data,$ttl);update_option('uabg_paybox_service_snapshot_'.md5($locale),$data,false);return $data;}
+        }
+        return is_array($cached)?$cached:(array)get_option('uabg_paybox_service_snapshot_'.md5($locale),array());
     }
 }
 
@@ -94,56 +93,20 @@ if (!function_exists('ua_backdoor_guard_paybox_license_url')) {
  */
 if (!function_exists('ua_backdoor_guard_is_pro')) {
     function ua_backdoor_guard_is_pro($force = false) {
-        $email = sanitize_email(get_option('admin_email'));
-        if (!$email || !is_email($email)) {
-            return false;
+        $email=sanitize_email(get_option('admin_email'));if(!$email||!is_email($email))return false;
+        $cache=get_option('uabg_paybox_email_status',array());if(!is_array($cache))$cache=array();
+        $checked=(int)($cache['checked']??0);$valid=!empty($cache['valid']);
+        if(!$force){
+            if($checked&&(time()-$checked)<5*MINUTE_IN_SECONDS)return $valid;
+            if(!wp_next_scheduled('uabg_refresh_pro_status'))wp_schedule_single_event(time()+5,'uabg_refresh_pro_status');
+            return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         }
-
-        $cache = get_option('uabg_paybox_email_status', array());
-        if (!is_array($cache)) {
-            $cache = array();
-        }
-
-        $checked = isset($cache['checked']) ? (int) $cache['checked'] : 0;
-        $valid = !empty($cache['valid']);
-
-        if (!$force && $checked && (time() - $checked) < 5 * MINUTE_IN_SECONDS) {
-            return $valid;
-        }
-
-        $response = wp_remote_post(
-            ua_backdoor_guard_paybox_license_url(),
-            array(
-                'timeout' => 12,
-                'redirection' => 2,
-                'headers' => array('Accept' => 'application/json'),
-                'body' => array(
-                    'service' => UABG_PAYBOX_SERVICE,
-                    'email' => $email
-                )
-            )
-        );
-
-        if (is_wp_error($response)) {
-            return $valid && $checked && (time() - $checked) <= 7 * DAY_IN_SECONDS;
-        }
-
-        $http_code = (int) wp_remote_retrieve_response_code($response);
-        $data = json_decode(wp_remote_retrieve_body($response), true);
-
-        if (200 !== $http_code || !is_array($data) || !array_key_exists('valid', $data)) {
-            return $valid && $checked && (time() - $checked) <= 7 * DAY_IN_SECONDS;
-        }
-
-        $new_status = array(
-            'valid' => !empty($data['valid']) && true === $data['valid'],
-            'status' => isset($data['status']) ? sanitize_key($data['status']) : 'unknown',
-            'expires' => isset($data['expires']) ? absint($data['expires']) : 0,
-            'checked' => time()
-        );
-
-        update_option('uabg_paybox_email_status', $new_status, false);
-        return $new_status['valid'];
+        $response=wp_remote_post(ua_backdoor_guard_paybox_license_url(),array('timeout'=>8,'redirection'=>2,'headers'=>array('Accept'=>'application/json'),'body'=>array('service'=>UABG_PAYBOX_SERVICE,'email'=>$email)));
+        if(is_wp_error($response))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
+        $code=(int)wp_remote_retrieve_response_code($response);$data=json_decode(wp_remote_retrieve_body($response),true);
+        if(200!==$code||!is_array($data)||!array_key_exists('valid',$data))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
+        $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
+        update_option('uabg_paybox_email_status',$new,false);return $new['valid'];
     }
 }
 
@@ -170,6 +133,10 @@ if (!function_exists('ua_backdoor_guard_check_payment')) {
         exit;
     }
 }
+
+
+add_action('uabg_refresh_paybox_service',function($locale){$previous=get_locale();ua_backdoor_guard_paybox_service(true);},10,1);
+add_action('uabg_refresh_pro_status',function(){ua_backdoor_guard_is_pro(true);});
 
 /* =========================================================
  * 2. GITHUB AUTO UPDATE
