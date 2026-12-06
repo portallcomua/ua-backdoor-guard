@@ -272,6 +272,28 @@ function uabg_check_github_update($transient) {
     return $transient;
 }
 
+
+/* Plugin details modal for the GitHub updater. */
+add_filter('plugins_api', function($result,$action,$args) {
+    if($action!=='plugin_information'||empty($args->slug)||$args->slug!=='ua-backdoor-guard')return $result;
+    $key='uabg_github_release_'.str_replace('.','_',UA_Backdoor_Guard::VERSION);
+    $release=get_transient($key);
+    if(!$release){
+        $response=wp_remote_get('https://api.github.com/repos/portallcomua/ua-backdoor-guard/releases/latest',array('timeout'=>8,'headers'=>array('User-Agent'=>'UA-Backdoor-Guard','Accept'=>'application/vnd.github+json')));
+        if(is_wp_error($response)||200!==(int)wp_remote_retrieve_response_code($response))return $result;
+        $release=json_decode(wp_remote_retrieve_body($response));
+        if(empty($release->tag_name))return $result;
+        set_transient($key,$release,6*HOUR_IN_SECONDS);
+    }
+    $info=new stdClass();$info->name='UA Backdoor Guard';$info->slug='ua-backdoor-guard';
+    $info->version=ltrim((string)$release->tag_name,'vV');$info->author='<a href="https://uaserver.pp.ua">UAServer</a>';
+    $info->homepage='https://uaserver.pp.ua/ua-backdoor-guard/';
+    $info->requires='5.0';$info->requires_php='7.4';$info->tested=get_bloginfo('version');
+    $info->sections=array('description'=>'Security scanner, quarantine and active defense.','changelog'=>!empty($release->body)?wp_kses_post($release->body):'See GitHub release notes.');
+    foreach((array)($release->assets??array()) as $asset)if(!empty($asset->name)&&$asset->name==='ua-backdoor-guard.zip')$info->download_link=$asset->browser_download_url??'';
+    return $info;
+},20,3);
+
 /* =========================================================
  * 3. MAIN PLUGIN
  * ======================================================= */
