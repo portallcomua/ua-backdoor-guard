@@ -1045,8 +1045,8 @@ final class UA_Backdoor_Guard {
                             }
 
                         })
-                        .catch(function() {
-                            setTimeout(doBatch, 3000);
+                         .catch(function(error) {
+                            progressText.innerText = 'Помилка AJAX: ' + (error && error.message ? error.message : 'запит не виконано') + '. Сканування зупинено. Оновіть сторінку та запустіть знову.';
                         });
                     }
 
