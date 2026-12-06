@@ -1153,7 +1153,7 @@ final class UA_Backdoor_Guard {
         if(!empty($old['running'])&&!empty($old['updated'])&&time()-(int)$old['updated']<600){wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard'));exit;}
         $is_pro=ua_backdoor_guard_is_pro();$free=(int)get_option(self::OPTION_FREE_SCANS,self::FREE_SCAN_LIMIT);
         if(!$is_pro&&$free<=0)wp_die('Free scan allowance exhausted.');
-        $settings=wp_parse_args(get_option(self::OPTION_SETTINGS,array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,phtml,php5,php7,phar,pht,inc,htaccess,user.ini,jpg,jpeg,png,gif,ico','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
+        $settings=wp_parse_args(get_option(self::OPTION_SETTINGS,array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,php3,php4,php5,php7,php8,phtml,phar,pht,phps,inc,suspected,htaccess,user.ini,jpg,jpeg,png,gif,ico','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
         $limit=$is_pro?PHP_INT_MAX:max(500,min(50000,(int)$settings['scan_limit']));
         $qdir=self::quarantine_dir();$queue=$qdir.'/scan-'.wp_generate_password(12,false,false).'.jsonl';
         if(false===file_put_contents($queue,'',LOCK_EX))wp_die('Unable to create protected scan queue.');
@@ -1249,7 +1249,7 @@ final class UA_Backdoor_Guard {
         $relative=self::relative_path($path);$name=strtolower(basename($path));$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));$size=@filesize($path);$findings=array();
         $critical=array('wp-config.php','index.php','wp-load.php','wp-settings.php','functions.php');$plugin=realpath(dirname(__FILE__));$real=realpath($path);
         if($plugin&&$real&&strpos($real,$plugin.DIRECTORY_SEPARATOR)===0)return null;
-        $php=in_array($ext,array('php','phtml','php5','php7','phar','pht','inc'),true);$config=in_array($name,array('.htaccess','.user.ini'),true);$image=in_array($ext,array('jpg','jpeg','png','gif','ico'),true);
+        $php=in_array($ext,array('php','php3','php4','php5','php7','php8','phtml','phar','pht','phps','inc','suspected'),true);$config=in_array($name,array('.htaccess','.user.ini'),true);$image=in_array($ext,array('jpg','jpeg','png','gif','ico'),true);
         if($php&&self::is_in_wp_root($path)){
             $known=array('index.php','wp-config.php','wp-load.php','wp-settings.php','wp-blog-header.php','wp-cron.php','wp-signup.php','wp-activate.php','wp-comments-post.php','wp-links-opml.php','wp-login.php','wp-mail.php','wp-trackback.php','xmlrpc.php','wp-config-sample.php');
             if(!in_array($name,$known,true))$findings[]=self::finding('critical',$relative,'Unexpected executable file in WordPress root.',$path,!in_array($name,$critical,true));
