@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           find . -path './.git' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
-          HEADER_VERSION="$(grep -m1 -E 'Version: [0-9]+\\.[0-9]+\\.[0-9]+' ua-backdoor-guard.php | sed -E 's/.*Version: //')"
+          HEADER_VERSION="$(grep -m1 -E 'Version: [0-9]+\.[0-9]+\.[0-9]+' ua-backdoor-guard.php | sed -E 's/.*Version: //')"
           CODE_VERSION="$(grep -m1 "const VERSION" ua-backdoor-guard.php | sed -E "s/.*'([^']+)'.*/\\1/")"
           test "$HEADER_VERSION" = "$CODE_VERSION"
 
@@ -36,7 +36,7 @@ jobs:
           VERSION="$(grep -m1 -E 'Version: [0-9]+\.[0-9]+\.[0-9]+' ua-backdoor-guard.php | sed -E 's/.*Version: //')"
           TAG="v$VERSION"
           mkdir -p dist/ua-backdoor-guard
-          cp ua-backdoor-guard.php README.md dist/ua-backdoor-guard/
+          cp ua-backdoor-guard.php README.md uninstall.php dist/ua-backdoor-guard/
           cp -r includes dist/ua-backdoor-guard/
           cd dist
           zip -r ua-backdoor-guard.zip ua-backdoor-guard
