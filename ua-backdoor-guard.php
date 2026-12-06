@@ -1187,125 +1187,38 @@ final class UA_Backdoor_Guard {
      * =================================================== */
 
     public static function handle_scan_start() {
-
-        if (!current_user_can('manage_options')) {
-            wp_die('Access Denied');
-        }
-
+        if(!current_user_can('manage_options'))wp_die('Access Denied');
         check_admin_referer('uabg_scan_start');
-
-        $current_scan_state = get_option(self::OPTION_SCAN_STATE, array());
-        if (!empty($current_scan_state['running'])) {
-            wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard'));
-            exit;
-        }
-
-        $is_pro = ua_backdoor_guard_is_pro();
-
-        $free_scans = (int) get_option(self::OPTION_FREE_SCANS, 5);
-
-        if (!$is_pro && $free_scans <= 0) {
-            wp_die('Ліміт безкоштовних сканувань вичерпано.');
-        }
-
-        if (!$is_pro) {
-            update_option(self::OPTION_FREE_SCANS, $free_scans - 1);
-        }
-
-        @set_time_limit(120);
-
-        $settings = wp_parse_args(
-            get_option(self::OPTION_SETTINGS, array()),
-            array(
-                'scan_limit' => 30000,
-                'batch_size' => 300
-            )
-        );
-
-        $limit = $is_pro ? PHP_INT_MAX : max(500, min(50000, (int) $settings['scan_limit']));
-
-        $all = array();
-
-        $roots = array(ABSPATH, WP_CONTENT_DIR);
-
-        foreach ($roots as $root) {
-
-            if (!is_dir($root) || !is_readable($root)) {
-                continue;
-            }
-
-            try {
-
-                $it = new RecursiveIteratorIterator(
-                    new RecursiveDirectoryIterator(
-                        $root,
-                        FilesystemIterator::SKIP_DOTS
-                    ),
-                    RecursiveIteratorIterator::LEAVES_ONLY
-                );
-
-                foreach ($it as $file) {
-
-                    if (!$file->isFile() || $file->isLink()) {
-                        continue;
-                    }
-
-                    $real = realpath($file->getPathname());
-
-                    if (!$real) {
-                        continue;
-                    }
-
-                    if (strpos($real, self::quarantine_dir()) === 0) {
-                        continue;
-                    }
-
-                    $all[$real] = true;
-
-                    if (count($all) >= $limit) {
-                        break 2;
-                    }
+        $old=get_option(self::OPTION_SCAN_STATE,array());
+        if(!empty($old['running'])&&!empty($old['updated'])&&time()-(int)$old['updated']<600){wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard'));exit;}
+        $is_pro=ua_backdoor_guard_is_pro();$free=(int)get_option(self::OPTION_FREE_SCANS,self::FREE_SCAN_LIMIT);
+        if(!$is_pro&&$free<=0)wp_die('Free scan allowance exhausted.');
+        $settings=wp_parse_args(get_option(self::OPTION_SETTINGS,array()),array('scan_limit'=>30000,'batch_size'=>150,'extensions'=>'php,phtml,php5,php7,phar,pht,inc','exclude_dirs'=>'cache,upgrade,ua-bg-quarantine'));
+        $limit=$is_pro?250000:max(500,min(50000,(int)$settings['scan_limit']));
+        $qdir=self::quarantine_dir();$queue=$qdir.'/scan-'.wp_generate_password(12,false,false).'.jsonl';$fh=@fopen($queue,'wb');
+        if(!$fh)wp_die('Unable to create protected scan queue.');
+        $extensions=array_filter(array_map('trim',explode(',',strtolower($settings['extensions']))));
+        $exclude=array_filter(array_map('trim',explode(',',strtolower($settings['exclude_dirs']))));
+        $roots=array();foreach(array(ABSPATH,WP_CONTENT_DIR) as $root){$real=realpath($root);if($real&&is_dir($real))$roots[$real]=$real;}
+        $seen=array();$count=0;
+        foreach($roots as $root){
+            try{
+                $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::LEAVES_ONLY);
+                foreach($it as $file){
+                    if(!$file->isFile()||$file->isLink())continue;
+                    $path=$file->getPathname();$base=strtolower(basename($path));$parts=array_map('strtolower',explode(DIRECTORY_SEPARATOR,dirname($path)));
+                    if(array_intersect($exclude,$parts))continue;
+                    $ext=strtolower(pathinfo($base,PATHINFO_EXTENSION));$special=in_array($base,array('.htaccess','.user.ini'),true);
+                    if(!$special&&!in_array($ext,$extensions,true))continue;
+                    $real=realpath($path);if(!$real||isset($seen[$real])||strpos($real,$qdir.DIRECTORY_SEPARATOR)===0)continue;
+                    $seen[$real]=1;fwrite($fh,$real."\n");$count++;if($count>=$limit)break 2;
                 }
-
-            } catch (Exception $e) {
-                // Недоступні каталоги пропускаються.
-            }
+            }catch(Exception $e){continue;}
         }
-
-        $paths = array_keys($all);
-
-        $report = array(
-            'created' => current_time('mysql'),
-            'files_scanned' => 0,
-            'truncated' => !$is_pro && count($all) >= $limit,
-            'findings' => array(),
-            'admins' => self::scan_admins(),
-            'cron' => self::scan_cron(),
-            'database' => self::scan_database(),
-            'logs' => self::inspect_logs(),
-            'notes' => self::environment_notes()
-        );
-
-        update_option(self::OPTION_REPORT, $report, false);
-
-        update_option(
-            self::OPTION_SCAN_STATE,
-            array(
-                'running' => true,
-                'paths' => $paths,
-                'offset' => 0,
-                'total' => count($paths)
-            ),
-            false
-        );
-
-        self::process_batch($settings['batch_size']);
-
-        wp_safe_redirect(
-            admin_url('admin.php?page=ua-backdoor-guard&scan=started')
-        );
-
-        exit;
+        fclose($fh);
+        update_option(self::OPTION_REPORT,array('created'=>current_time('mysql'),'files_scanned'=>0,'truncated'=>$count>=$limit,'findings'=>array(),'admins'=>array(),'cron'=>array(),'database'=>array(),'logs'=>array(),'notes'=>self::environment_notes()),false);
+        update_option(self::OPTION_SCAN_STATE,array('running'=>true,'queue_file'=>$queue,'offset'=>0,'total'=>$count,'updated'=>time(),'batch_size'=>max(25,min(250,(int)$settings['batch_size'])),'free_scan_pending'=>!$is_pro),false);
+        wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard&scan=started'));exit;
     }
 
     public static function handle_ajax_scan() {
@@ -1336,65 +1249,25 @@ final class UA_Backdoor_Guard {
     }
 
     private static function process_batch($batch) {
-
-        $state = get_option(self::OPTION_SCAN_STATE, array());
-
-        if (empty($state['running'])) {
-            return;
+        $state=get_option(self::OPTION_SCAN_STATE,array());
+        if(empty($state['running'])||empty($state['queue_file'])||!is_readable($state['queue_file']))return;
+        $report=get_option(self::OPTION_REPORT,array());$batch=max(1,min(250,(int)$batch));$fh=fopen($state['queue_file'],'rb');
+        if(!$fh){$state['running']=false;$state['error']='Scan queue unavailable';update_option(self::OPTION_SCAN_STATE,$state,false);return;}
+        $line=0;while($line<(int)$state['offset']&&!feof($fh)){fgets($fh);$line++;}
+        $done=0;
+        while($done<$batch&&!feof($fh)){
+            $path=trim((string)fgets($fh));if($path==='')break;$done++;
+            if(is_file($path)&&is_readable($path)){$report['files_scanned']++;$found=self::inspect_file($path);if($found)foreach($found as $item)$report['findings'][]=$item;}
         }
-
-        $report = get_option(self::OPTION_REPORT, array());
-
-        $batch = max(1, min(1000, (int) $batch));
-
-        $end = min(
-            $state['offset'] + $batch,
-            $state['total']
-        );
-
-        for ($i = $state['offset']; $i < $end; $i++) {
-
-            $real = $state['paths'][$i];
-
-            if (!is_file($real) || !is_readable($real)) {
-                continue;
-            }
-
-            $report['files_scanned']++;
-
-            $res = self::inspect_file($real);
-
-            if ($res) {
-                foreach ($res as $f) {
-                    $report['findings'][] = $f;
-                }
-            }
+        $state['offset']=(int)$state['offset']+$done;$state['updated']=time();
+        $finished=feof($fh)||$state['offset']>=(int)$state['total'];fclose($fh);
+        if($finished){
+            $state['running']=false;$report['admins']=self::scan_admins();$report['cron']=self::scan_cron();$report['database']=self::scan_database();
+            if(!empty($state['free_scan_pending']))update_option(self::OPTION_FREE_SCANS,max(0,(int)get_option(self::OPTION_FREE_SCANS,self::FREE_SCAN_LIMIT)-1),false);
+            @unlink($state['queue_file']);unset($state['queue_file']);
+            usort($report['findings'],function($a,$b){$rank=array('critical'=>0,'warning'=>1,'info'=>2);return ($rank[$a['severity']]??2)<=>($rank[$b['severity']]??2);});
         }
-
-        $state['offset'] = $end;
-
-        if ($end >= $state['total']) {
-            $state['running'] = false;
-        }
-
-        usort(
-            $report['findings'],
-            function($a, $b) {
-
-                $r = array(
-                    'critical' => 0,
-                    'warning' => 1,
-                    'info' => 2
-                );
-
-                return
-                    ($r[$a['severity']] ?? 2) -
-                    ($r[$b['severity']] ?? 2);
-            }
-        );
-
-        update_option(self::OPTION_REPORT, $report, false);
-        update_option(self::OPTION_SCAN_STATE, $state, false);
+        update_option(self::OPTION_REPORT,$report,false);update_option(self::OPTION_SCAN_STATE,$state,false);
     }
 
     /* =====================================================
