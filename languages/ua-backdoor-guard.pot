@@ -1,0 +1,51 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: UA Backdoor Guard 3.4.0\\n"
+"Content-Type: text/plain; charset=UTF-8\\n"
+"Content-Transfer-Encoding: 8bit\\n"
+"MIME-Version: 1.0\\n"
+
+msgid "Advanced audit"
+msgstr ""
+
+msgid "Run full advanced audit"
+msgstr ""
+
+msgid "Latest audit"
+msgstr ""
+
+msgid "Whitelist"
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "Automation and notifications"
+msgstr ""
+
+msgid "Database review"
+msgstr ""
+
+msgid "Schedule"
+msgstr ""
+
+msgid "Daily"
+msgstr ""
+
+msgid "Weekly"
+msgstr ""
+
+msgid "Telegram bot token"
+msgstr ""
+
+msgid "Telegram chat ID"
+msgstr ""
+
+msgid "Save advanced settings"
+msgstr ""
+
+msgid "No files whitelisted."
+msgstr ""
+
+msgid "No database changes were made."
+msgstr ""
