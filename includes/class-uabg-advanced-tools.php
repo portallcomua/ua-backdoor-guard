@@ -18,6 +18,7 @@ final class UABG_Advanced_Tools {
         add_action('admin_post_uabga_save', array(__CLASS__, 'save'));
         add_action('admin_post_uabga_scan', array(__CLASS__, 'scan'));
         add_action('admin_post_uabga_allow', array(__CLASS__, 'allow'));
+        add_action('admin_post_uabga_allow_bulk', array(__CLASS__, 'allow_bulk'));
         add_action('admin_post_uabga_db_review', array(__CLASS__, 'db_review'));
         add_action('admin_post_uabga_db_restore', array(__CLASS__, 'db_restore'));
         add_action(self::CRON, array(__CLASS__, 'scheduled_scan'));
@@ -59,7 +60,7 @@ final class UABG_Advanced_Tools {
         if ($last) {
             echo '<h2>Latest audit</h2><p>'.esc_html($last['date']).' — '.(int)$last['files'].' files, '.(int)$last['findings'].' findings, '.(int)$last['db_findings'].' DB findings</p>';
             if (!empty($last['delta'])) echo '<p>Since previous audit: '.esc_html(wp_json_encode($last['delta'])).'</p>';
-            foreach ((array)$last['items'] as $item) echo '<details><summary>'.esc_html($item['type'].' — '.$item['label']).'</summary><pre>'.esc_html($item['detail']).'</pre></details>';
+            echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="uabga_allow_bulk">'.wp_nonce_field('uabga_allow_bulk','_wpnonce',true,false); foreach ((array)$last['items'] as $item) { echo '<details><summary>'.esc_html($item['type'].' — '.$item['label']).'</summary><pre>'.esc_html($item['detail']).'</pre>'; if ($item['type']==='token-analysis' && is_file($item['label'])) echo '<label><input type="checkbox" name="files[]" value="'.esc_attr($item['label']).'"> Add fingerprint to whitelist</label>'; echo '</details>'; } echo '<p><button class="button">Whitelist selected files</button></p></form>';
         }
         echo '<h2>Whitelist</h2><p>Whitelisted files are matched by SHA-256; a changed file is automatically re-evaluated.</p><table class="widefat"><thead><tr><th>Path</th><th>SHA-256</th><th>Action</th></tr></thead><tbody>';
         foreach ((array)$allow as $path=>$hash) echo '<tr><td><code>'.esc_html($path).'</code></td><td><code>'.esc_html($hash).'</code></td><td>Fingerprint whitelist</td></tr>';
@@ -192,6 +193,7 @@ final class UABG_Advanced_Tools {
         if(!$real||!$root||strpos($real,$root.DIRECTORY_SEPARATOR)!==0||!is_file($real))wp_die('Invalid file path');
         $rel=ltrim(str_replace(wp_normalize_path(ABSPATH),'',wp_normalize_path($real)),'/');$a=(array)get_option(self::ALLOW,array());$a[$rel]=hash_file('sha256',$real);update_option(self::ALLOW,$a,false);wp_safe_redirect(admin_url('admin.php?page=uabg-advanced'));exit;
     }
+    public static function allow_bulk() { self::auth('uabga_allow_bulk'); $files=(array)($_POST['files']??array()); $allow=(array)get_option(self::ALLOW,array()); $root=realpath(ABSPATH); foreach($files as $path){$real=realpath(wp_unslash($path));if(!$real||!$root||strpos($real,$root.DIRECTORY_SEPARATOR)!==0||!is_file($real))continue;$rel=ltrim(str_replace(wp_normalize_path(ABSPATH),'',wp_normalize_path($real)),'/');$allow[$rel]=hash_file('sha256',$real);}update_option(self::ALLOW,$allow,false);wp_safe_redirect(admin_url('admin.php?page=uabg-advanced&whitelisted=1'));exit; }
     public static function db_review() {
         self::auth('uabga_db_review');$items=array();$count=self::database_audit($items);set_transient('uabg_db_review_'.get_current_user_id(),$items,10*MINUTE_IN_SECONDS);
         wp_die('<h1>Database review</h1><p>'.(int)$count.' suspicious records found. Nothing was changed or deleted.</p><pre>'.esc_html(print_r($items,true)).'</pre><p><a href="'.esc_url(admin_url('admin.php?page=uabg-advanced')).'">Back</a></p>');
