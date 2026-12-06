@@ -326,6 +326,7 @@ final class UA_Backdoor_Guard {
 
     public static function load_textdomain() {
 
+        load_plugin_textdomain('ua-backdoor-guard', false, dirname(plugin_basename(__FILE__)) . '/languages');
         $uk = strpos(get_locale(), 'uk') === 0;
 
         self::$i18n = $uk
