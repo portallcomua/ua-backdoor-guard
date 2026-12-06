@@ -153,4 +153,22 @@ final class UABG_Enhancements {
 
     private static function authorize($action) { if (!current_user_can('manage_options')) wp_die('Access denied'); }
 }
+
+add_action('admin_post_uabge_stop_scan', function() {
+    if (!current_user_can('manage_options')) wp_die('Access denied');
+    check_admin_referer('uabge_stop_scan');
+    $state=get_option('uabg_scan_state',array());
+    if (!empty($state['queue_file']) && is_file($state['queue_file'])) @unlink($state['queue_file']);
+    $state['running']=false; $state['stopped']=true; $state['updated']=time();
+    update_option('uabg_scan_state',$state,false);
+    wp_safe_redirect(admin_url('admin.php?page=ua-backdoor-guard&scan=stopped')); exit;
+});
+add_action('admin_notices', function() {
+    if (empty($_GET['page']) || $_GET['page']!=='ua-backdoor-guard' || !current_user_can('manage_options')) return;
+    $state=get_option('uabg_scan_state',array());
+    if (empty($state['running'])) return;
+    $url=wp_nonce_url(admin_url('admin-post.php?action=uabge_stop_scan'),'uabge_stop_scan');
+    echo '<div class="notice notice-warning"><p>Scan is running. <a class="button button-secondary" href="'.esc_url($url).'">Stop / reset scan</a></p></div>';
+});
+
 UABG_Enhancements::boot();
