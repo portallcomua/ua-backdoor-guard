@@ -37,7 +37,7 @@ jobs:
           TAG="v$VERSION"
           mkdir -p dist/ua-backdoor-guard
           cp ua-backdoor-guard.php README.md uninstall.php dist/ua-backdoor-guard/
-          cp -r includes dist/ua-backdoor-guard/
+          cp -r includes languages dist/ua-backdoor-guard/
           cd dist
           zip -r ua-backdoor-guard.zip ua-backdoor-guard
           unzip -t ua-backdoor-guard.zip
