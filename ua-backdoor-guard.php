@@ -1966,6 +1966,8 @@ register_activation_hook(
 
 UA_Backdoor_Guard::init();
 
+require_once __DIR__ . '/includes/class-uabg-enhancements.php';
+
 
 /* UA Tools shared admin footer and UA Project Manager advertising integration. */
 if (!class_exists('UA_Tools_Admin_Promo', false)) {
