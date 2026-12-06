@@ -1402,93 +1402,31 @@ final class UA_Backdoor_Guard {
      * =================================================== */
 
     private static function inspect_file($path) {
-
-        $relative = self::relative_path($path);
-
-        $name = basename($path);
-
-        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-
-        $size = @filesize($path);
-
-        $findings = array();
-
-        if ($ext === 'php' && self::is_in_wp_root($path)) {
-
-            $known = array(
-                'index.php',
-                'wp-config.php',
-                'wp-load.php',
-                'wp-settings.php',
-                'wp-blog-header.php',
-                'wp-cron.php',
-                'wp-signup.php',
-                'wp-activate.php',
-                'wp-comments-post.php',
-                'wp-links-opml.php',
-                'wp-login.php',
-                'wp-mail.php',
-                'wp-trackback.php',
-                'xmlrpc.php',
-                'wp-config-sample.php'
-            );
-
-            if (
-                !in_array($name, $known, true) &&
-                !preg_match('/^(wp-|index\.php|xmlrpc)/', $name)
-            ) {
-
-                $findings[] = self::finding(
-                    'critical',
-                    $relative,
-                    'Невідомий PHP-файл у корені.',
-                    $path,
-                    true
-                );
-            }
+        $relative=self::relative_path($path); $name=strtolower(basename($path)); $ext=strtolower(pathinfo($name,PATHINFO_EXTENSION)); $size=@filesize($path); $findings=array();
+        $critical=array('wp-config.php','index.php','wp-load.php','wp-settings.php','functions.php');
+        $plugin_dir=realpath(dirname(__FILE__)); $real=realpath($path);
+        if($plugin_dir && $real && strpos($real,$plugin_dir.DIRECTORY_SEPARATOR)===0) return null;
+        $php_ext=in_array($ext,array('php','phtml','php5','php7','phar','pht','inc'),true);
+        if($php_ext && self::is_in_wp_root($path)){
+            $known=array('index.php','wp-config.php','wp-load.php','wp-settings.php','wp-blog-header.php','wp-cron.php','wp-signup.php','wp-activate.php','wp-comments-post.php','wp-links-opml.php','wp-login.php','wp-mail.php','wp-trackback.php','xmlrpc.php','wp-config-sample.php');
+            if(!in_array($name,$known,true)) $findings[]=self::finding('critical',$relative,'Unexpected executable file in WordPress root.',$path,!in_array($name,$critical,true));
         }
-
-        if ($ext === 'php' && self::is_under_uploads($path)) {
-
-            $findings[] = self::finding(
-                'critical',
-                $relative,
-                'PHP-файл у uploads.',
-                $path,
-                true
-            );
-        }
-
-        if (
-            $ext === 'php' &&
-            $size > 0 &&
-            $size <= 4 * 1024 * 1024 &&
-            is_readable($path)
-        ) {
-
-            $content = @file_get_contents($path);
-
-            if (is_string($content)) {
-
-                foreach (self::php_signature_rules() as $label => $rule) {
-
-                    if (preg_match($rule['pattern'], $content)) {
-
-                        $findings[] = self::finding(
-                            $rule['severity'],
-                            $relative,
-                            'Сигнатура: ' . $label,
-                            $path,
-                            true
-                        );
-
-                        break;
-                    }
+        if($php_ext && self::is_under_uploads($path)) $findings[]=self::finding('critical',$relative,'Executable PHP-like file in uploads.',$path,!in_array($name,$critical,true));
+        $config=in_array($name,array('.htaccess','.user.ini'),true);
+        if((($php_ext && $size>0 && $size<=4194304)||($config && $size>0 && $size<=524288)) && is_readable($path)){
+            $content=@file_get_contents($path);
+            if(is_string($content)){
+                $rules=self::php_signature_rules();
+                if($config) $rules['dangerous PHP handler directive']=array('severity'=>'critical','pattern'=>'/(?:AddHandler|AddType)\s+[^\n]*php|auto_prepend_file|auto_append_file|php_value\s+auto_(?:prepend|append)_file/i');
+                foreach($rules as $label=>$rule) if(@preg_match($rule['pattern'],$content)) $findings[]=self::finding($rule['severity'],$relative,'Detected: '.$label,$path,!in_array($name,$critical,true));
+                if($php_ext && function_exists('token_get_all') && strpos($content,'<?')!==false){
+                    $tokens=token_get_all($content); $joined='';
+                    foreach($tokens as $token) $joined.=is_array($token)?$token[1]:$token;
+                    if(preg_match('/\b(?:gzinflate|str_rot13|base64_decode)\s*\(/i',$joined) && preg_match('/\b(?:eval|assert|create_function)\s*\(/i',$joined)) $findings[]=self::finding('critical',$relative,'Obfuscated dynamic code execution pattern.',$path,!in_array($name,$critical,true));
                 }
             }
         }
-
-        return empty($findings) ? null : $findings;
+        return $findings ? $findings : null;
     }
 
     private static function php_signature_rules() {
@@ -1679,28 +1617,24 @@ final class UA_Backdoor_Guard {
     }
 
     private static function scan_cron() {
-
-        $items = array();
-
-        $cron = _get_cron_array();
-
-        if (!is_array($cron)) {
-            return $items;
-        }
-
-        $susp = '/(eval|base64|shell|exec|curl|wget|file_put_contents|assert|system|hex2bin)/i';
-
-        foreach ($cron as $timestamp => $hooks) {
-
-            foreach ($hooks as $hook => $events) {
-
-                if (preg_match($susp, $hook)) {
-                    $items[] = 'Hook: ' . $hook;
-                }
+        $items=array(); $cron=_get_cron_array(); if(!is_array($cron)) return $items;
+        global $wp_filter;
+        foreach($cron as $timestamp=>$hooks) foreach($hooks as $hook=>$events){
+            $callbacks=isset($wp_filter[$hook]) && is_object($wp_filter[$hook]) ? $wp_filter[$hook]->callbacks : array();
+            if(!$callbacks){$items[]='Scheduled hook: '.$hook.' (callback unavailable for reflection)';continue;}
+            foreach($callbacks as $priority=>$list) foreach($list as $entry){
+                $cb=$entry['function']??null; $ref=null;
+                try{
+                    if(is_array($cb)&&count($cb)===2)$ref=new ReflectionMethod($cb[0],$cb[1]);
+                    elseif($cb instanceof Closure)$ref=new ReflectionFunction($cb);
+                    elseif(is_string($cb)&&function_exists($cb))$ref=new ReflectionFunction($cb);
+                    if(!$ref)continue;
+                    $file=$ref->getFileName()?:'internal';$normalized=wp_normalize_path($file);$root=wp_normalize_path(ABSPATH);
+                    if(strpos($normalized,$root)!==0||preg_match('/(uploads|cache|tmp|quarantine)/i',$normalized))$items[]='Hook '.$hook.' → '.$file.':'.($ref->getStartLine()?:0);
+                }catch(Throwable $e){continue;}
             }
         }
-
-        return $items;
+        return array_slice(array_unique($items),0,200);
     }
 
     private static function inspect_logs() {
