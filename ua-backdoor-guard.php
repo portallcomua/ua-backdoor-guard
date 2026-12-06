@@ -101,7 +101,7 @@ if (!function_exists('ua_backdoor_guard_is_pro')) {
             if(!wp_next_scheduled('uabg_refresh_pro_status'))wp_schedule_single_event(time()+5,'uabg_refresh_pro_status');
             return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         }
-        $response=wp_remote_post(ua_backdoor_guard_paybox_license_url(),array('timeout'=>8,'redirection'=>2,'headers'=>array('Accept'=>'application/json'),'body'=>array('service'=>UABG_PAYBOX_SERVICE,'email'=>$email)));
+        $response=wp_remote_post(ua_backdoor_guard_paybox_license_url(),array('timeout'=>8,'redirection'=>2,'headers'=>array('Accept'=>'application/json'),'body'=>array('service'=>UABG_PAYBOX_SERVICE,'email'=>$email,'domain'=>wp_parse_url(home_url('/'),PHP_URL_HOST),'site_url'=>home_url('/'))));
         if(is_wp_error($response))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         $code=(int)wp_remote_retrieve_response_code($response);$data=json_decode(wp_remote_retrieve_body($response),true);
         if(200!==$code||!is_array($data)||!array_key_exists('valid',$data))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
