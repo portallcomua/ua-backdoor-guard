@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: UA Backdoor Guard 3.4.0\\n"
+"Language: uk_UA\\n"
+"Content-Type: text/plain; charset=UTF-8\\n"
+"Content-Transfer-Encoding: 8bit\\n"
+"MIME-Version: 1.0\\n"
+
+msgid "Advanced audit"
+msgstr "Розширений аудит"
+
+msgid "Run full advanced audit"
+msgstr "Запустити повний розширений аудит"
+
+msgid "Latest audit"
+msgstr "Останній аудит"
+
+msgid "Whitelist"
+msgstr "Білий список"
+
+msgid "History"
+msgstr "Історія"
+
+msgid "Automation and notifications"
+msgstr "Автоматизація та сповіщення"
+
+msgid "Database review"
+msgstr "Перевірка бази даних"
+
+msgid "Schedule"
+msgstr "Розклад"
+
+msgid "Daily"
+msgstr "Щодня"
+
+msgid "Weekly"
+msgstr "Щотижня"
+
+msgid "Telegram bot token"
+msgstr "Токен Telegram-бота"
+
+msgid "Telegram chat ID"
+msgstr "ID чату Telegram"
+
+msgid "Save advanced settings"
+msgstr "Зберегти розширені налаштування"
+
+msgid "No files whitelisted."
+msgstr "У білому списку немає файлів."
+
+msgid "No database changes were made."
+msgstr "Зміни до бази даних не вносилися."
