@@ -3,7 +3,7 @@
  * Plugin Name: UA Backdoor Guard
  * Plugin URI: https://uaserver.pp.ua/ua-backdoor-guard/
  * Description: Сканер та активний захист сайту від бекдорів, шелів та зламів.
- * Version: 3.3.0
+ * Version: 3.4.0
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua
  * License: GPL-2.0-or-later
@@ -267,7 +267,7 @@ add_filter('plugins_api', function($result,$action,$args) {
 
 final class UA_Backdoor_Guard {
 
-    const VERSION = '3.3.0';
+    const VERSION = '3.4.0';
 
     const OPTION_REPORT = 'uabg_last_report';
     const OPTION_SETTINGS = 'uabg_settings';
@@ -1668,6 +1668,7 @@ register_activation_hook(
 UA_Backdoor_Guard::init();
 
 require_once __DIR__ . '/includes/class-uabg-enhancements.php';
+require_once __DIR__ . '/includes/class-uabg-advanced-tools.php';
 
 
 /* UA Tools shared admin footer and UA Project Manager advertising integration. */
