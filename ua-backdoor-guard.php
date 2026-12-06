@@ -1223,7 +1223,7 @@ final class UA_Backdoor_Guard {
         $state['offset']=(int)$state['offset']+$done;$state['updated']=time();
         $finished=feof($fh)||$state['offset']>=(int)$state['total'];fclose($fh);
         if($finished){
-            $state['running']=false;$report['admins']=self::scan_admins();$report['cron']=self::scan_cron();$report['database']=self::scan_database();
+            $state['running']=false;$report['admins']=self::scan_admins();$report['cron']=self::scan_cron();$report['database']=self::scan_database();$report['core_integrity']=self::scan_core_integrity();
             if(!empty($state['free_scan_pending']))update_option(self::OPTION_FREE_SCANS,max(0,(int)get_option(self::OPTION_FREE_SCANS,self::FREE_SCAN_LIMIT)-1),false);
             @unlink($state['queue_file']);unset($state['queue_file']);
             usort($report['findings'],function($a,$b){$rank=array('critical'=>0,'warning'=>1,'info'=>2);return ($rank[$a['severity']]??2)<=>($rank[$b['severity']]??2);});
@@ -1292,6 +1292,26 @@ final class UA_Backdoor_Guard {
                 'pattern' => '/(eval|assert|system|shell_exec|passthru)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)/i'
             )
         );
+    }
+
+
+    private static function scan_core_integrity() {
+        global $wp_version;
+        $items=array();
+        if(!function_exists('get_core_checksums')) {
+            $file=ABSPATH.'wp-admin/includes/update.php';
+            if(is_file($file)) require_once $file;
+        }
+        if(!function_exists('get_core_checksums')) return array('WordPress core checksums unavailable on this installation.');
+        $checksums=get_core_checksums($wp_version,get_locale());
+        if(!is_array($checksums)||empty($checksums)) return array('Official WordPress checksum service unavailable; core integrity not verified.');
+        foreach($checksums as $relative=>$expected) {
+            $file=ABSPATH.ltrim($relative,'/');
+            if(!is_file($file)) { $items[]='Missing WordPress core file: '.$relative; continue; }
+            $actual=md5_file($file);
+            if($actual && !hash_equals(strtolower((string)$expected),strtolower($actual))) $items[]='Modified WordPress core file: '.$relative;
+        }
+        return $items;
     }
 
     private static function finding($sev, $path, $msg, $abs, $quar) {
