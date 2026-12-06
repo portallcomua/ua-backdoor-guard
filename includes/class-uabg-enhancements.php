@@ -4,6 +4,10 @@ if (!defined('ABSPATH')) exit;
 final class UABG_Enhancements {
     public static function boot() {
         add_action('admin_menu', array(__CLASS__, 'menus'), 99);
+        add_action('wp_login_failed', array(__CLASS__, 'login_failed'));
+        add_filter('authenticate', array(__CLASS__, 'check_login_ban'), 1, 3);
+        add_filter('map_meta_cap', array(__CLASS__, 'restrict_file_editor'), 10, 3);
+        add_filter('xmlrpc_enabled', array(__CLASS__, 'xmlrpc_setting'));
         add_action('admin_init', array(__CLASS__, 'protect_uploads'), 1);
         add_action('init', array(__CLASS__, 'waf'), 1);
         add_action('admin_post_uabge_restore', array(__CLASS__, 'restore'));
@@ -16,6 +20,31 @@ final class UABG_Enhancements {
         add_submenu_page('ua-backdoor-guard', 'Quarantine', 'Quarantine', 'manage_options', 'uabg-quarantine', array(__CLASS__, 'quarantine_page'));
         add_submenu_page('ua-backdoor-guard', 'Firewall Log', 'Firewall Log', 'manage_options', 'uabg-firewall-log', array(__CLASS__, 'log_page'));
         add_submenu_page('ua-backdoor-guard', 'Settings', 'Settings', 'manage_options', 'uabg-settings', array(__CLASS__, 'settings_page'));
+    }
+
+
+    private static function client_ip() {
+        $candidates=array($_SERVER['HTTP_CF_CONNECTING_IP']??'',$_SERVER['REMOTE_ADDR']??'');
+        foreach($candidates as $ip)if(filter_var($ip,FILTER_VALIDATE_IP))return $ip;
+        return '';
+    }
+    public static function login_failed($username) {
+        $ip=self::client_ip();if(!$ip)return;
+        $key='uabge_login_fail_'.md5($ip);$count=(int)get_transient($key)+1;
+        set_transient($key,$count,15*MINUTE_IN_SECONDS);
+        if($count>=10)set_transient('uabge_login_ban_'.md5($ip),1,30*MINUTE_IN_SECONDS);
+    }
+    public static function check_login_ban($user,$username,$password) {
+        $ip=self::client_ip();
+        if($ip&&get_transient('uabge_login_ban_'.md5($ip)))return new WP_Error('uabge_login_blocked','Too many failed login attempts. Try again later.');
+        return $user;
+    }
+    public static function restrict_file_editor($caps,$cap,$user_id) {
+        if(get_option('uabg_disable_file_editor',1)&&in_array($cap,array('edit_themes','edit_plugins'),true))return array('do_not_allow');
+        return $caps;
+    }
+    public static function xmlrpc_setting($enabled) {
+        return get_option('uabg_block_xmlrpc',0)?false:$enabled;
     }
 
     private static function qdir() { return WP_CONTENT_DIR . '/ua-bg-quarantine'; }
@@ -141,7 +170,7 @@ final class UABG_Enhancements {
         echo '<div class="wrap"><h1>UA Backdoor Guard — Settings</h1><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="uabge_save">';
         wp_nonce_field('uabge_save');
         echo '<table class="form-table"><tr><th>Free scan limit</th><td><input type="number" min="500" max="250000" name="scan_limit" value="'.absint($s['scan_limit']).'"></td></tr><tr><th>Batch size</th><td><input type="number" min="25" max="250" name="batch_size" value="'.absint($s['batch_size']).'"></td></tr><tr><th>Extensions to inspect</th><td><input class="large-text" name="extensions" value="'.esc_attr($s['extensions']).'"></td></tr><tr><th>Excluded directories</th><td><input class="large-text" name="exclude_dirs" value="'.esc_attr($s['exclude_dirs']).'"></td></tr><tr><th>Firewall</th><td><label><input type="checkbox" name="active" value="1" '.checked($active,1,false).'> Enabled</label></td></tr></table>';
-        submit_button('Save settings'); echo '</form><h2>Uploads execution protection</h2><p>Apache .htaccess: '.($apache?'detected':'not detected').'</p><p>Nginx requires a server-block rule (Nginx does not read .htaccess):</p><pre>location ~* ^/wp-content/uploads/.*\\.(php[0-9]*|phtml|phar|pht|inc)$ { deny all; }</pre><p>Quarantine directory: <code>wp-content/ua-bg-quarantine</code>.</p></div>';
+        submit_button('Save settings'); echo '</form><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="uabge_save_hardening">'.wp_nonce_field('uabge_save_hardening','_wpnonce',true,false).'<p><label><input type="checkbox" name="disable_editor" value="1" '.checked(get_option('uabg_disable_file_editor',1),1,false).'> Disable built-in plugin/theme file editor</label></p><p><label><input type="checkbox" name="block_xmlrpc" value="1" '.checked(get_option('uabg_block_xmlrpc',0),1,false).'> Disable XML-RPC</label></p>'.submit_button('Save hardening','secondary','submit',false).'</form><h2>Uploads execution protection</h2><p>Apache .htaccess: '.($apache?'detected':'not detected').'</p><p>Nginx requires a server-block rule (Nginx does not read .htaccess):</p><pre>location ~* ^/wp-content/uploads/.*\\.(php[0-9]*|phtml|phar|pht|inc)$ { deny all; }</pre><p>Quarantine directory: <code>wp-content/ua-bg-quarantine</code>.</p></div>';
     }
 
     public static function save_settings() {
