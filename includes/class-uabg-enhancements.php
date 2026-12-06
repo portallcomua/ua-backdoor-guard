@@ -70,7 +70,7 @@ final class UABG_Enhancements {
         $bad = preg_match('/(?:<\?php|\bunion\s+(?:all\s+)?select\b|\.\.\/\.\.\/|auto_prepend_file)/i', $decoded);
         if (!$admin_write) {
             $payload = '';
-            foreach (array($_GET, $_POST, $_COOKIE) as $input) if ($input) $payload .= ' '.substr(wp_json_encode($input),0,8000);
+            foreach (array($_GET, $_POST, $_COOKIE, array('user_agent'=>$_SERVER['HTTP_USER_AGENT']??'')) as $input) if ($input) $payload .= ' '.substr(wp_json_encode($input),0,8000);
             $payload = rawurldecode($payload);
             $bad = $bad || preg_match('/(?:<\?php|\beval\s*\(\s*(?:base64_decode|gzinflate)|\b(?:shell_exec|passthru|system)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)|\bunion\s+select\b)/i', $payload);
         }
@@ -81,14 +81,6 @@ final class UABG_Enhancements {
         }
         $ip = self::client_ip();
         if ($ip && get_transient('uabge_ban_'.md5($ip))) wp_die('Temporarily blocked by UA Backdoor Guard.', '403 Forbidden', array('response'=>403));
-    }
-
-    private static function client_ip() {
-        $candidates = array();
-        if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) $candidates[] = $_SERVER['HTTP_CF_CONNECTING_IP'];
-        if (!empty($_SERVER['REMOTE_ADDR'])) $candidates[] = $_SERVER['REMOTE_ADDR'];
-        foreach ($candidates as $ip) if (filter_var($ip,FILTER_VALIDATE_IP)) return $ip;
-        return '';
     }
 
     private static function log($type,$uri='') {
