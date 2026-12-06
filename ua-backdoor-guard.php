@@ -918,6 +918,11 @@ final class UA_Backdoor_Guard {
                     'Додаткові відомості',
                     $report['notes'] ?? array()
                 );
+
+                self::render_summary_section(
+                    'Перевірка контрольних сум ядра WordPress',
+                    $report['core_integrity'] ?? array()
+                );
                 ?>
 
                 <div class="uabg-panel">
