@@ -3,7 +3,7 @@
  * Plugin Name: UA Backdoor Guard
  * Plugin URI: https://uaserver.pp.ua/ua-backdoor-guard/
  * Description: Сканер та активний захист сайту від бекдорів, шелів та зламів.
- * Version: 3.4.0
+ * Version: 3.4.1
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua
  * License: GPL-2.0-or-later
@@ -269,7 +269,7 @@ add_filter('plugins_api', function($result,$action,$args) {
 
 final class UA_Backdoor_Guard {
 
-    const VERSION = '3.4.0';
+    const VERSION = '3.4.1';
 
     const OPTION_REPORT = 'uabg_last_report';
     const OPTION_SETTINGS = 'uabg_settings';
@@ -1214,7 +1214,9 @@ final class UA_Backdoor_Guard {
                         $dirQueue[]=$path;continue;
                     }
                     if(!is_file($path))continue;$base=strtolower(basename($path));$ext=strtolower(pathinfo($base,PATHINFO_EXTENSION));$special=in_array($base,array('.htaccess','.user.ini'),true);
-                    if(!$special&&!in_array($ext,(array)$state['extensions'],true))continue;
+                    // Also inspect extensionless files that begin with a PHP opening tag (e.g. disguised root backdoors).
+                    $extensionless_php = ($ext === '' && @filesize($path) > 0 && @filesize($path) <= 4194304 && is_readable($path) && strpos((string)@file_get_contents($path,false,null,0,4096),'<?php') !== false);
+                    if(!$special&&!$extensionless_php&&!in_array($ext,(array)$state['extensions'],true))continue;
                     $real=realpath($path);if(!$real||strpos($real,self::quarantine_dir().DIRECTORY_SEPARATOR)===0)continue;
                     fwrite($fh,$real."\n");$state['indexed']++;$state['total']++;
                     if($state['indexed']>=(int)$state['file_limit']){$state['truncated']=true;$dirQueue=array();break;}
@@ -1252,7 +1254,8 @@ final class UA_Backdoor_Guard {
         $relative=self::relative_path($path);$name=strtolower(basename($path));$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));$size=@filesize($path);$findings=array();
         $critical=array('wp-config.php','index.php','wp-load.php','wp-settings.php','functions.php');$plugin=realpath(dirname(__FILE__));$real=realpath($path);
         if($plugin&&$real&&strpos($real,$plugin.DIRECTORY_SEPARATOR)===0)return null;
-        $php=in_array($ext,array('php','php3','php4','php5','php7','php8','phtml','phar','pht','phps','inc','suspected'),true);$config=in_array($name,array('.htaccess','.user.ini'),true);$image=in_array($ext,array('jpg','jpeg','png','gif','ico'),true);
+        $extensionless_php = ($ext === '' && $size > 0 && $size <= 4194304 && is_readable($path) && strpos((string)@file_get_contents($path,false,null,0,4096),'<?php') !== false);
+        $php=in_array($ext,array('php','php3','php4','php5','php7','php8','phtml','phar','pht','phps','inc','suspected'),true) || $extensionless_php;$config=in_array($name,array('.htaccess','.user.ini'),true);$image=in_array($ext,array('jpg','jpeg','png','gif','ico'),true);
         if($php&&self::is_in_wp_root($path)){
             $known=array('index.php','wp-config.php','wp-load.php','wp-settings.php','wp-blog-header.php','wp-cron.php','wp-signup.php','wp-activate.php','wp-comments-post.php','wp-links-opml.php','wp-login.php','wp-mail.php','wp-trackback.php','xmlrpc.php','wp-config-sample.php');
             if(!in_array($name,$known,true))$findings[]=self::finding('critical',$relative,'Unexpected executable file in WordPress root.',$path,!in_array($name,$critical,true));
@@ -1301,6 +1304,16 @@ final class UA_Backdoor_Guard {
             'request → execution' => array(
                 'severity' => 'critical',
                 'pattern' => '/(eval|assert|system|shell_exec|passthru)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)/i'
+            ),
+
+            'віддалений PHP-проксі з вимкненою TLS-перевіркою' => array(
+                'severity' => 'critical',
+                'pattern' => '/(?=.*CURLOPT_SSL_(?:VERIFYHOST|VERIFYPEER)\s*,\s*(?:0|false))(?=.*curl_exec\s*\()(?=.*HTTP_(?:REFERER|USER_AGENT))(?=.*(?:base64url_encode|base64_encode)\s*\()(?=.*echo\s+\$response\s*\[)(?=.*exit\s*\()/is'
+            ),
+
+            'передавання серверних даних на зовнішній HTTP-хост' => array(
+                'severity' => 'critical',
+                'pattern' => '/(?=.*HTTP_(?:REFERER|USER_AGENT))(?=.*(?:REMOTE_ADDR|HTTP_X_FORWARDED_FOR|HTTP_CF_CONNECTING_IP))(?=.*(?:file_get_contents|curl_exec)\s*\()(?=.*https?:\\/\\/[^\\s\'"<>]+)(?=.*echo\s+\$response)/is'
             )
         );
     }
