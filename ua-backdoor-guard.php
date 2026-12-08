@@ -1310,7 +1310,6 @@ final class UA_Backdoor_Guard {
                 'severity' => 'critical',
                 'pattern' => '/(?=.*CURLOPT_SSL_(?:VERIFYHOST|VERIFYPEER)\s*,\s*(?:0|false))(?=.*curl_exec\s*\()(?=.*HTTP_(?:REFERER|USER_AGENT))(?=.*(?:base64url_encode|base64_encode)\s*\()(?=.*echo\s+\$response\s*\[)(?=.*exit\s*\()/is'
             ),
-            )
         );
     }
 
