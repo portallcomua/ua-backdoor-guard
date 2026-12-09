@@ -269,7 +269,7 @@ add_filter('plugins_api', function($result,$action,$args) {
 
 final class UA_Backdoor_Guard {
 
-    const VERSION = '3.4.2';
+    const VERSION = '3.4.3';
 
     const OPTION_REPORT = 'uabg_last_report';
     const OPTION_SETTINGS = 'uabg_settings';
