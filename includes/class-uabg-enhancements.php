@@ -13,6 +13,7 @@ final class UABG_Enhancements {
         add_action('admin_post_uabge_restore', array(__CLASS__, 'restore'));
         add_action('admin_post_uabge_delete', array(__CLASS__, 'delete_quarantined'));
         add_action('admin_post_uabge_save', array(__CLASS__, 'save_settings'));
+        add_action('admin_post_uabge_save_hardening', array(__CLASS__, 'save_hardening'));
         add_action('admin_post_uabge_clear_log', array(__CLASS__, 'clear_log'));
     }
 
@@ -170,6 +171,15 @@ final class UABG_Enhancements {
         $s=array('scan_limit'=>max(500,min(250000,absint($_POST['scan_limit']??30000))),'batch_size'=>max(25,min(250,absint($_POST['batch_size']??150))),'extensions'=>sanitize_text_field(wp_unslash($_POST['extensions']??'')),'exclude_dirs'=>sanitize_text_field(wp_unslash($_POST['exclude_dirs']??'')));
         update_option('uabg_settings',$s,false); update_option('uabg_active_defense',!empty($_POST['active'])?1:0,false);
         wp_safe_redirect(admin_url('admin.php?page=uabg-settings&saved=1')); exit;
+    }
+
+    public static function save_hardening() {
+        self::authorize('uabge_save_hardening');
+        check_admin_referer('uabge_save_hardening');
+        update_option('uabg_disable_file_editor', !empty($_POST['disable_editor']) ? 1 : 0, false);
+        update_option('uabg_block_xmlrpc', !empty($_POST['block_xmlrpc']) ? 1 : 0, false);
+        wp_safe_redirect(admin_url('admin.php?page=uabg-settings&hardening_saved=1'));
+        exit;
     }
 
     private static function authorize($action) { if (!current_user_can('manage_options')) wp_die('Access denied'); }
