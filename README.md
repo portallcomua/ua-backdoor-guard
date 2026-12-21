@@ -1,62 +1,32 @@
-# UA Backdoor Guard 🛡️
+# UA Backdoor Guard for WordPress
 
-**UA Backdoor Guard** — це потужний WordPress-плагін для активного захисту (Firewall) та глибокого сканування сайту на наявність бекдорів, веб-шелів, шкідливих скриптів і підозрілих змін у файловій системі та базі даних.
+**Current version: 3.5.0**
 
----
+UA Backdoor Guard is a WordPress security plugin with a file/database scanner, WAF protection, safe visual self-test and GitHub-based updates.
 
-## 💡 Основні можливості
+## Features / Можливості
 
-### 🛡️ Активний захист (Firewall)
-* **Захист від Web Shell у Uploads:** Автоматичне блокування виконання будь-яких PHP-скриптів (`.php`, `.php5`, `.phtml`), завантажених у директорію `wp-content/uploads/`.
-* **Фільтрація небезпечних запитів:** Блокування спроб SQL-ін'єкцій, XSS, LFI та виконання довільного коду (`eval`, `base64_decode`, `union select` у URI).
-* **Захист конфігурації:** Заборона прямого доступу до файлу `wp-config.php`.
-* **Журнал атак:** Фіксація останніх 50 спроб злому з збереженням IP-адреси нападника.
+- Ukrainian and English admin interface with automatic locale selection.
+- Batched file scanning and heuristic inspection of suspicious PHP-like files.
+- Database review for suspicious injected content.
+- Firewall rules for dangerous requests and temporary IP rate limiting.
+- Safe visual self-test with inert file/database markers, WAF verification and administrator email test.
+- Administrator alerts for detected events.
+- Quarantine and security status tools.
+- Free and PRO feature access with checkout and entitlement verification through UA Project Manager / Pay Box (Freemius is configured centrally).
+- GitHub release updater; update package is published as `ua-backdoor-guard.zip`.
+- Optional admin footer advertising connected to UA Project Manager.
 
-### 🔍 Сканування та виявлення загрози
-* **Асинхронне пакетне сканування:** Сканування файлів сайту невеликими пакетами (batch scanning) через AJAX, що запобігає виникненню помилок `Timeout` або `Memory Limit` навіть на слабких хостингах.
-* **Статичний аналіз коду:** Виявлення небезпечних сигнатур (`eval`, `hex2bin + eval`, `curl_exec + eval`, `create_function`, виконання даних запиту), віддалених PHP-проксі з вимкненою TLS-перевіркою та підозрілих ланцюжків збору/передавання даних.
-* **Файли без розширення:** Перевірка extensionless-файлів, які починаються з PHP-тега, зокрема замаскованих PHP-файлів у корені WordPress.
-* **Аномалії файлової системи:** Детекція сторонніх PHP-файлів у кореневій директорії WordPress.
-* **Перевірка бази даних:** Пошук прихованих `<iframe>`, шкідливих JavaScript-вставок та PHP-коду в таблицях `options`, `postmeta` та `posts`.
-* **Аудит адміністраторів та Cron:** Виявлення нещодавно створених облікових записів з правами адміністратора та перевірка завдань `wp_cron` на наявність підозрілих хуків.
+## Requirements / Вимоги
 
-### 📦 Карантин та звітність
-* **Безпечний карантин:** Ізоляція підозрілих файлів у захищену директорію з можливістю їх швидкого відновлення в один клік.
-* **Експорт звітів:** Завантаження повного звіту про результати сканування у форматі JSON.
+- WordPress 5.8+
+- PHP 7.4+
+- Administrator permissions for plugin settings and scans.
 
-### 🔄 Автоматичне оновлення
-* **GitHub Integration:** Вбудований механізм перевірки та встановлення оновлень плагіна напряму з GitHub-репозиторію.
+## Installation and updates / Встановлення й оновлення
 
----
+Install the ZIP from **WordPress → Plugins → Add New → Upload Plugin**. Future releases are delivered through **Plugins → Update Now** using GitHub Releases; manual ZIP reinstall is not the normal update path.
 
-## 🚀 Встановлення
+Install the plugin, activate it, then open **UA Backdoor Guard** in the WordPress admin menu. PRO checkout and license verification are managed through the central UA Project Manager service.
 
-1. Завантажте останній реліз у вигляді ZIP-архіву з розділу **Releases** даного репозиторію.
-2. Перейдіть у консоль WordPress: **Плагіни ➔ Додати новий ➔ Завантажити плагін**.
-3. Оберіть завантажений ZIP-файл та натисніть **Встановити**.
-4. Активуйте плагін **UA Backdoor Guard**.
-
----
-
-## ⚙️ Використання
-
-1. Перейдіть до меню **UA Backdoor Guard** в адмін-панелі WordPress.
-2. **Перевірте стан активного захисту:** За замовчуванням Firewall увімкнено. Ви можете керувати його станом у відповідному блоці.
-3. **Запустіть сканування:** Натисніть кнопку **Запустити сканування**. Процес відображатиметься у реальному часі за допомогою індикатора прогресу.
-4. **Перегляньте результати:** У разі виявлення загрози ви зможете ознайомитися з рівнем ризику (Критично / Підозріло / Інфо) та перемістити небезпечний файл у карантин.
-
----
-
-## 📋 Системні вимоги
-
-* **WordPress:** 5.0 або вище
-* **PHP:** 7.4 або вище
-* **Права доступу:** Можливість запису в `wp-content/ua-bg-quarantine/` для карантину та в `wp-content/uploads/` для Apache-захисту. Для Nginx потрібно вручну додати правило з вкладки Settings.
-
----
-
-## 📄 Ліцензія
-
-Цей плагін поширюється під ліцензією [GPLv2 or later](https://www.gnu.org/licenses/gpl-2.0.html).
-
-**Розробник:** [UAServer](https://uaserver.pp.ua)
+Repository: https://github.com/portallcomua/ua-backdoor-guard
