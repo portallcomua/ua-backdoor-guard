@@ -1,7 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 
-if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.0');
+if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.1');
 if (!defined('UABG_FILE')) define('UABG_FILE', dirname(__DIR__) . '/ua-backdoor-guard.php');
 if (!defined('UABG_DIR')) define('UABG_DIR', trailingslashit(dirname(__DIR__)));
 if (!defined('UABG_PAYBOX_API')) define('UABG_PAYBOX_API', 'https://uaserver.pp.ua/wp-json/upb/v1');
@@ -228,7 +228,7 @@ final class UABG_Hardened_Plugin
 
     public static function menu(): void
     {
-        $label = UABG_I18n::is_uk() ? 'Самотест 3.5.0' : 'Self-Test 3.5.0';
+        $label = UABG_I18n::is_uk() ? 'Самотест 3.5.1' : 'Self-Test 3.5.1';
         add_submenu_page(
             'ua-backdoor-guard',
             $label,
