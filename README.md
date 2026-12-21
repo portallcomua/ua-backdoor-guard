@@ -2,31 +2,32 @@
 
 **Current version: 3.5.0**
 
-UA Backdoor Guard is a WordPress security plugin with a file/database scanner, WAF protection, safe visual self-test and GitHub-based updates.
+UA Backdoor Guard protects WordPress installations with a full security audit, quarantine and restore tools, active request defense, a hardened WAF and a visual self-test.
 
 ## Features / Можливості
 
 - Ukrainian and English admin interface with automatic locale selection.
-- Batched file scanning and heuristic inspection of suspicious PHP-like files.
-- Database review for suspicious injected content.
-- Firewall rules for dangerous requests and temporary IP rate limiting.
-- Safe visual self-test with inert file/database markers, WAF verification and administrator email test.
-- Administrator alerts for detected events.
-- Quarantine and security status tools.
-- Free and PRO feature access with checkout and entitlement verification through UA Project Manager / Pay Box (Freemius is configured centrally).
-- GitHub release updater; update package is published as `ua-backdoor-guard.zip`.
+- Full batched scan of WordPress files, core integrity, suspicious PHP signatures and database content.
+- Administrator account, scheduled task (WP-Cron) and log inspection.
+- Quarantine suspicious files, restore them, export scan reports and clear logs.
+- Active defense, uploads-folder PHP execution blocking, request filtering and IP rate limiting.
+- New-admin and role-change monitoring with security alerts.
+- Visual self-test with safe file/database markers and WAF verification.
+- Free and PRO access: Free includes 5 full scans; PRO unlocks unlimited scans and advanced features.
+- PRO checkout and license verification through UA Project Manager / Pay Box (Freemius is configured centrally).
+- GitHub Releases updater and version shown in the WordPress admin screen.
 - Optional admin footer advertising connected to UA Project Manager.
 
 ## Requirements / Вимоги
 
-- WordPress 5.8+
+- WordPress 5.0+
 - PHP 7.4+
-- Administrator permissions for plugin settings and scans.
+- Administrator permissions for scans and security settings.
 
 ## Installation and updates / Встановлення й оновлення
 
-Install the ZIP from **WordPress → Plugins → Add New → Upload Plugin**. Future releases are delivered through **Plugins → Update Now** using GitHub Releases; manual ZIP reinstall is not the normal update path.
+Install the plugin ZIP from **WordPress → Plugins → Add New → Upload Plugin**. Future releases are delivered through **Plugins → Update Now** using GitHub Releases; manual ZIP reinstall is not the normal update path.
 
-Install the plugin, activate it, then open **UA Backdoor Guard** in the WordPress admin menu. PRO checkout and license verification are managed through the central UA Project Manager service.
+Open **UA Backdoor Guard** in the WordPress admin menu for the complete scanner and quarantine tools. The separate **Self-Test 3.5.0** submenu contains the new visual WAF and update/license checks.
 
 Repository: https://github.com/portallcomua/ua-backdoor-guard
