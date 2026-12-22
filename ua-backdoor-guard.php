@@ -1715,7 +1715,7 @@ if (!class_exists('UA_Tools_Admin_Promo', false)) {
             if (!current_user_can('manage_options')) wp_die('Access denied');
             $o = get_option(self::option_key($slug), array());
             $o = wp_parse_args(is_array($o) ? $o : array(), array(
-                'enabled' => 0, 'html' => '', 'url' => '', 'image_id' => 0, 'project_id' => 0
+                'enabled' => 1, 'html' => '', 'url' => '', 'image_id' => 0, 'project_id' => 0
             ));
             $uk = strpos((string)get_locale(), 'uk') === 0;
             $save_url = admin_url('options.php');
@@ -1804,7 +1804,7 @@ if (!class_exists('UA_Tools_Admin_Promo', false)) {
             if (!current_user_can('manage_options') || !function_exists('get_current_screen')) return;
             $screen = get_current_screen();
             if (!$screen || false === strpos((string)$screen->id, 'ua-backdoor-guard')) return;
-            $o = get_option(self::option_key($slug), array());
+            $o = wp_parse_args((array) get_option(self::option_key($slug), array()), array('enabled' => 1, 'html' => '', 'url' => '', 'image_id' => 0, 'project_id' => 0));
             if (empty($o['enabled'])) return;
             $ad = self::remote_project_ad($slug);
             if (!$ad) $ad = self::project_ad(absint($o['project_id'] ?? 0));
@@ -1823,9 +1823,10 @@ if (!class_exists('UA_Tools_Admin_Promo', false)) {
                 $src = wp_get_attachment_image_url((int)$o['image_id'], 'large');
                 if ($src) { $img = '<img src="' . esc_url($src) . '" alt="" style="max-width:100%;height:auto">'; $html = !empty($o['url']) ? '<a href="' . esc_url($o['url']) . '" target="_blank" rel="noopener noreferrer">' . $img . '</a>' : $img; }
             }
+            if (!$html) return;
             $uk = strpos((string)get_locale(), 'uk') === 0;
             echo '<div class="ua-tools-admin-promo" style="box-sizing:border-box;margin:24px 20px 12px 0;padding:14px 18px;background:#fff;border:1px solid #dcdcde;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap">';
-            echo '<a href="https://uaserver.pp.ua" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:none">' . esc_html($uk ? 'Всі плагіни' : 'All plugins') . '</a>';
+            
             if ($html) echo '<div style="flex:1;min-width:240px;text-align:center">' . $html . '</div>';
             echo '</div>';
         }
