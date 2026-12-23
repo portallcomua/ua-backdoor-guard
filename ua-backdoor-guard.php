@@ -98,7 +98,8 @@ if (!function_exists('ua_backdoor_guard_is_pro')) {
         $domain=preg_replace('/^www\\./i','',$rawDomain);
         if(!$email&&$domain==='')return false;
         $cache=get_option('uabg_paybox_email_status',array());if(!is_array($cache))$cache=array();
-        $checked=(int)($cache['checked']??0);$valid=!empty($cache['valid']);
+        $cacheDomain=preg_replace('/^www\\./i','',strtolower((string)($cache['domain']??'')));
+        $checked=(int)($cache['checked']??0);$valid=!empty($cache['valid'])&&$cacheDomain!==''&&hash_equals($domain,$cacheDomain);
         if(!$force){
             if($checked&&(time()-$checked)<5*MINUTE_IN_SECONDS)return $valid;
             if(!wp_next_scheduled('uabg_refresh_pro_status'))wp_schedule_single_event(time()+5,'uabg_refresh_pro_status');
@@ -109,7 +110,7 @@ if (!function_exists('ua_backdoor_guard_is_pro')) {
         $code=(int)wp_remote_retrieve_response_code($response);$data=json_decode(wp_remote_retrieve_body($response),true);
         if(200!==$code||!is_array($data)||!array_key_exists('valid',$data))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         $environment=strtolower(trim((string)($data['environment']??'production')));
-        $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','environment'=>$environment,'expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
+        $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','environment'=>$environment,'domain'=>$domain,'expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
         $fingerprints=array_unique(array(hash('sha256',$domain),hash('sha256',$rawDomain)));
         $bound=(string)get_option('uabg_paybox_domain_lock','');
         if($new['valid']){
