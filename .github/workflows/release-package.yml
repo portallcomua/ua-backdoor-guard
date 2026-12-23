@@ -30,6 +30,7 @@ jobs:
           HARDENED_VERSION="$(grep -m1 "define('UABG_VERSION'" includes/class-uabg-hardened.php | sed -E "s/.*'([^']+)'\);/\\1/")"
           test "$HEADER_VERSION" = "$HARDENED_VERSION"
           grep -q "environment==='whitelist'" ua-backdoor-guard.php
+          grep -q "cacheDomain" ua-backdoor-guard.php
           grep -q "'whitelist'" includes/class-uabg-paybox.php
 
   package-release:
