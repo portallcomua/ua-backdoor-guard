@@ -3,7 +3,7 @@ defined('ABSPATH') || exit;
 
 final class UABG_Updater
 {
-    private const CACHE_KEY = 'uabg_wp_github_release_355';
+    private const CACHE_KEY = 'uabg_wp_github_release_356';
 
     public static function boot(): void
     {
