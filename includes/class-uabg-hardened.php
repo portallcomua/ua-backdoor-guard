@@ -1,7 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 
-if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.3');
+if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.4');
 if (!defined('UABG_FILE')) define('UABG_FILE', dirname(__DIR__) . '/ua-backdoor-guard.php');
 if (!defined('UABG_DIR')) define('UABG_DIR', trailingslashit(dirname(__DIR__)));
 if (!defined('UABG_PAYBOX_API')) define('UABG_PAYBOX_API', 'https://uaserver.pp.ua/wp-json/upb/v1');
@@ -145,7 +145,7 @@ final class UABG_Hardened_Plugin
                     self::log_event('WAF: ' . $name, (string) ($_SERVER['REQUEST_URI'] ?? ''));
                     self::record_strike($ip, $name);
                     $sensitive = in_array($name, ['config-backup-probe', 'config-file-access'], true);
-                    UABG_Alerts::send([
+                    UABG_Alerts::queue_waf_event([
                         'severity' => $sensitive ? 'critical' : 'high',
                         'category' => 'waf',
                         'title' => $sensitive ? 'Attempt to access WordPress configuration file' : 'WAF blocked attack (' . $name . ')',
@@ -248,7 +248,7 @@ final class UABG_Hardened_Plugin
 
     public static function menu(): void
     {
-        $label = UABG_I18n::is_uk() ? 'Самотест 3.5.3' : 'Self-Test 3.5.3';
+        $label = UABG_I18n::is_uk() ? 'Самотест 3.5.4' : 'Self-Test 3.5.4';
         add_submenu_page(
             'ua-backdoor-guard',
             $label,
