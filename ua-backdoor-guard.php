@@ -93,7 +93,10 @@ if (!function_exists('ua_backdoor_guard_paybox_license_url')) {
  */
 if (!function_exists('ua_backdoor_guard_is_pro')) {
     function ua_backdoor_guard_is_pro($force = false) {
-        $email=sanitize_email(get_option('admin_email'));if(!$email||!is_email($email))return false;
+        $email=sanitize_email(get_option('admin_email'));if($email&&!is_email($email))$email='';
+        $rawDomain=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
+        $domain=preg_replace('/^www\\./i','',$rawDomain);
+        if(!$email&&$domain==='')return false;
         $cache=get_option('uabg_paybox_email_status',array());if(!is_array($cache))$cache=array();
         $checked=(int)($cache['checked']??0);$valid=!empty($cache['valid']);
         if(!$force){
@@ -101,12 +104,10 @@ if (!function_exists('ua_backdoor_guard_is_pro')) {
             if(!wp_next_scheduled('uabg_refresh_pro_status'))wp_schedule_single_event(time()+5,'uabg_refresh_pro_status');
             return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         }
-        $response=wp_remote_post(ua_backdoor_guard_paybox_license_url(),array('timeout'=>8,'redirection'=>2,'headers'=>array('Accept'=>'application/json'),'body'=>array('service'=>UABG_PAYBOX_SERVICE,'email'=>$email,'domain'=>wp_parse_url(home_url('/'),PHP_URL_HOST),'site_url'=>home_url('/'))));
+        $response=wp_remote_post(ua_backdoor_guard_paybox_license_url(),array('timeout'=>8,'redirection'=>2,'headers'=>array('Accept'=>'application/json'),'body'=>array('service'=>UABG_PAYBOX_SERVICE,'email'=>$email,'domain'=>$domain,'site_url'=>home_url('/'))));
         if(is_wp_error($response))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         $code=(int)wp_remote_retrieve_response_code($response);$data=json_decode(wp_remote_retrieve_body($response),true);
         if(200!==$code||!is_array($data)||!array_key_exists('valid',$data))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
-        $rawDomain=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
-        $domain=preg_replace('/^www\\./i','',$rawDomain);
         $environment=strtolower(trim((string)($data['environment']??'production')));
         $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','environment'=>$environment,'expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
         $fingerprints=array_unique(array(hash('sha256',$domain),hash('sha256',$rawDomain)));
