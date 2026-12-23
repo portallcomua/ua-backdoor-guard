@@ -131,7 +131,7 @@ final class UABG_Hardened_Plugin
         }
 
         $rules = [
-            'config-backup-probe' => '~(?:^|/)wp-config\.php(?:~|\.(?:bak|old|swp|save|orig|backup|txt|copy))(?:$|[/?#])~i',
+            'config-backup-probe' => '~(?:^|/)wp-config\.php(?:\~|\.(?:bak|old|swp|save|orig|backup|txt|copy))(?:$|[/?#])~i',
             'config-file-access' => '~(?:^|/)wp-config\.php(?:$|[/?#])~i',
             'eval-decoder' => '/\beval\s*\(\s*(?:base64_decode|gzinflate|gzuncompress|str_rot13)/i',
             'shell-input' => '/\b(?:shell_exec|passthru|proc_open|system|popen)\s*\(\s*\$_/i',
