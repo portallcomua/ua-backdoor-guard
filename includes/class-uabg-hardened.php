@@ -1,7 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 
-if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.2');
+if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.3');
 if (!defined('UABG_FILE')) define('UABG_FILE', dirname(__DIR__) . '/ua-backdoor-guard.php');
 if (!defined('UABG_DIR')) define('UABG_DIR', trailingslashit(dirname(__DIR__)));
 if (!defined('UABG_PAYBOX_API')) define('UABG_PAYBOX_API', 'https://uaserver.pp.ua/wp-json/upb/v1');
@@ -17,8 +17,9 @@ require_once UABG_DIR . 'includes/class-uabg-selftest.php';
 final class UABG_Hardened_Plugin
 {
     private const MAX_BYTES = 131072;
-    private const BAN_THRESHOLD = 15;
-    private const BAN_SECONDS = 900;
+    private const BAN_THRESHOLD = 10;
+    private const SENSITIVE_BAN_THRESHOLD = 3;
+    private const BAN_SECONDS = 1800;
 
     private const CLOUDFLARE_V4 = [
         '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
@@ -53,6 +54,16 @@ final class UABG_Hardened_Plugin
         $cf = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '');
         if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP) && self::ip_in_cidrs($remote, self::CLOUDFLARE_V4)) {
             return $cf;
+        }
+
+        // Trust forwarded headers only when the direct peer is a loopback reverse proxy.
+        if (in_array($remote, ['127.0.0.1', '::1'], true)) {
+            foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR'] as $header) {
+                $candidate = trim(explode(',', (string) ($_SERVER[$header] ?? ''))[0]);
+                if ($candidate !== '' && filter_var($candidate, FILTER_VALIDATE_IP)) {
+                    return $candidate;
+                }
+            }
         }
         return $remote;
     }
@@ -120,25 +131,31 @@ final class UABG_Hardened_Plugin
         }
 
         $rules = [
+            'config-backup-probe' => '~(?:^|/)wp-config\.php(?:~|\.(?:bak|old|swp|save|orig|backup|txt|copy))(?:$|[/?#])~i',
+            'config-file-access' => '~(?:^|/)wp-config\.php(?:$|[/?#])~i',
             'eval-decoder' => '/\beval\s*\(\s*(?:base64_decode|gzinflate|gzuncompress|str_rot13)/i',
             'shell-input' => '/\b(?:shell_exec|passthru|proc_open|system|popen)\s*\(\s*\$_/i',
             'sqli-union' => '/\bunion\s+(?:all\s+)?select\b/i',
-            'path-traversal' => '/(?:\.\.\/){3,}|wp-config\.php/i',
+            'path-traversal' => '~(?:\.\.[/\\\\]){2,}~',
         ];
 
         foreach ($chunks as $value) {
             foreach ($rules as $name => $regex) {
                 if (preg_match($regex, $value) === 1) {
                     self::log_event('WAF: ' . $name, (string) ($_SERVER['REQUEST_URI'] ?? ''));
-                    self::record_strike($ip);
+                    self::record_strike($ip, $name);
+                    $sensitive = in_array($name, ['config-backup-probe', 'config-file-access'], true);
                     UABG_Alerts::send([
-                        'severity' => 'high',
+                        'severity' => $sensitive ? 'critical' : 'high',
                         'category' => 'waf',
-                        'title' => 'WAF blocked attack (' . $name . ')',
+                        'title' => $sensitive ? 'Attempt to access WordPress configuration file' : 'WAF blocked attack (' . $name . ')',
                         'location' => (string) ($_SERVER['REQUEST_URI'] ?? '/'),
                         'ip' => $ip,
                         'rule' => $name,
                         'snippet' => substr($value, 0, 260),
+                        'action' => $sensitive
+                            ? 'Запит до wp-config.php або його резервної копії заблоковано. Перевірте, що резервні копії не лежать у публічній директорії.'
+                            : 'Запит заблоковано. Перевірте журнал безпеки та повторні спроби з цієї IP-адреси.',
                     ]);
                     status_header(403);
                     exit('Forbidden by UA Backdoor Guard');
@@ -186,12 +203,15 @@ final class UABG_Hardened_Plugin
         return (bool) get_transient($key);
     }
 
-    private static function record_strike(string $ip): void
+    private static function record_strike(string $ip, string $rule = ''): void
     {
         $key = 'uabg_strike_' . md5($ip);
         $count = (int) get_transient($key) + 1;
         set_transient($key, $count, self::BAN_SECONDS);
-        if ($count >= self::BAN_THRESHOLD) {
+        $threshold = in_array($rule, ['config-backup-probe', 'config-file-access'], true)
+            ? self::SENSITIVE_BAN_THRESHOLD
+            : self::BAN_THRESHOLD;
+        if ($count >= $threshold) {
             set_transient('uabg_ban_' . md5($ip), 1, self::BAN_SECONDS);
         }
     }
@@ -228,7 +248,7 @@ final class UABG_Hardened_Plugin
 
     public static function menu(): void
     {
-        $label = UABG_I18n::is_uk() ? 'Самотест 3.5.2' : 'Self-Test 3.5.2';
+        $label = UABG_I18n::is_uk() ? 'Самотест 3.5.3' : 'Self-Test 3.5.3';
         add_submenu_page(
             'ua-backdoor-guard',
             $label,

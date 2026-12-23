@@ -7,8 +7,21 @@ final class UABG_Alerts
     {
         $isTest = !empty($event['is_test']);
         $fp = md5(($event['category'] ?? '') . '|' . ($event['rule'] ?? '') . '|' . ($event['ip'] ?? ''));
-        if (!$isTest && get_transient('uabg_mail_thr_' . $fp)) {
+        $throttleKey = 'uabg_mail_thr_' . $fp;
+        $lockKey = 'uabg_mail_lock_' . $fp;
+        if (!$isTest && get_transient($throttleKey)) {
             return ['sent' => false, 'throttled' => true, 'recipients' => []];
+        }
+        // add_option() is atomic because option_name is unique; this prevents
+        // simultaneous requests from sending duplicate copies of one alert.
+        if (!$isTest && !add_option($lockKey, time(), '', false)) {
+            $lockedAt = (int) get_option($lockKey, 0);
+            if ($lockedAt > 0 && time() - $lockedAt > 120) {
+                delete_option($lockKey);
+                add_option($lockKey, time(), '', false);
+            } else {
+                return ['sent' => false, 'throttled' => true, 'recipients' => []];
+            }
         }
 
         $admins = get_users(['role' => 'administrator', 'fields' => ['user_email']]);
@@ -24,6 +37,7 @@ final class UABG_Alerts
         }
         $emails = array_values(array_unique($emails));
         if (!$emails) {
+            if (!$isTest) delete_option($lockKey);
             return ['sent' => false, 'recipients' => [], 'error' => 'No admin email found'];
         }
 
@@ -41,8 +55,9 @@ final class UABG_Alerts
 
         $sent = (bool) wp_mail($emails, $subject, $body);
         if (!$isTest && $sent) {
-            set_transient('uabg_mail_thr_' . $fp, 1, 900);
+            set_transient($throttleKey, 1, 900);
         }
+        if (!$isTest) delete_option($lockKey);
         return ['sent' => $sent, 'recipients' => $emails];
     }
 }
