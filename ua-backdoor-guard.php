@@ -3,7 +3,7 @@
  * Plugin Name: UA Backdoor Guard
  * Plugin URI: https://uaserver.pp.ua/ua-backdoor-guard/
  * Description: Сканер та активний захист сайту від бекдорів, шелів та зламів.
- * Version: 3.5.4
+ * Version: 3.5.5
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua
  * License: GPL-2.0-or-later
@@ -105,9 +105,22 @@ if (!function_exists('ua_backdoor_guard_is_pro')) {
         if(is_wp_error($response))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
         $code=(int)wp_remote_retrieve_response_code($response);$data=json_decode(wp_remote_retrieve_body($response),true);
         if(200!==$code||!is_array($data)||!array_key_exists('valid',$data))return $valid&&$checked&&(time()-$checked)<=7*DAY_IN_SECONDS;
-        $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
-        $domain=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));$fingerprint=hash('sha256',$domain);$bound=(string)get_option('uabg_paybox_domain_lock','');
-        if($new['valid']){if(!$bound){update_option('uabg_paybox_domain_lock',$fingerprint,false);}elseif(!hash_equals($bound,$fingerprint)){$new['valid']=false;$new['status']='domain_mismatch';}}
+        $rawDomain=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
+        $domain=preg_replace('/^www\\./i','',$rawDomain);
+        $environment=strtolower(trim((string)($data['environment']??'production')));
+        $new=array('valid'=>!empty($data['valid'])&&true===$data['valid'],'status'=>isset($data['status'])?sanitize_key($data['status']):'unknown','environment'=>$environment,'expires'=>isset($data['expires'])?absint($data['expires']):0,'checked'=>time());
+        $fingerprints=array_unique(array(hash('sha256',$domain),hash('sha256',$rawDomain)));
+        $bound=(string)get_option('uabg_paybox_domain_lock','');
+        if($new['valid']){
+            // A server-confirmed whitelist must override an old local domain lock.
+            if($environment==='whitelist'||$new['status']==='whitelist'){
+                update_option('uabg_paybox_domain_lock',hash('sha256',$domain),false);
+            }elseif(!$bound){
+                update_option('uabg_paybox_domain_lock',hash('sha256',$domain),false);
+            }elseif(!in_array($bound,$fingerprints,true)){
+                $new['valid']=false;$new['status']='domain_mismatch';
+            }
+        }
         update_option('uabg_paybox_email_status',$new,false);return $new['valid'];
     }
 }
@@ -269,7 +282,7 @@ add_filter('plugins_api', function($result,$action,$args) {
 
 final class UA_Backdoor_Guard {
 
-    const VERSION = '3.5.4';
+    const VERSION = '3.5.5';
 
     const OPTION_REPORT = 'uabg_last_report';
     const OPTION_SETTINGS = 'uabg_settings';
