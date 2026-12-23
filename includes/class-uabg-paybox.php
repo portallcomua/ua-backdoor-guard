@@ -52,7 +52,8 @@ final class UABG_PayBox
             return $cache;
         }
         $email = sanitize_email((string) get_option('admin_email'));
-        $domain = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $rawDomain = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $domain = preg_replace('/^www\\./i', '', $rawDomain);
         $r = wp_remote_post(UABG_PAYBOX_API . '/license/status', [
             'timeout' => 8,
             'headers' => ['Accept' => 'application/json'],
@@ -65,16 +66,19 @@ final class UABG_PayBox
         }
         $data = json_decode((string) wp_remote_retrieve_body($r), true);
         $env = strtolower(trim((string) ($data['environment'] ?? 'production')));
-        $live = ($env === '' || $env === '0' || in_array($env, ['production', 'live'], true));
+        $live = ($env === '' || $env === '0' || in_array($env, ['production', 'live', 'whitelist', 'manual', 'gift', 'privat_konvert', 'privat'], true));
         $valid = is_array($data) && (!empty($data['valid']) || !empty($data['premium'])) && $live;
 
         $fp = hash('sha256', $domain);
+        $fingerprints = array_unique([$fp, hash('sha256', $rawDomain)]);
         $bound = (string) get_option('uabg_pb_domain_lock', '');
         $status = sanitize_key((string) ($data['status'] ?? $data['state'] ?? ($valid ? 'active' : 'free')));
         if ($valid) {
-            if ($bound === '') {
+            if ($env === 'whitelist' || $status === 'whitelist') {
                 update_option('uabg_pb_domain_lock', $fp, false);
-            } elseif (!hash_equals($bound, $fp)) {
+            } elseif ($bound === '') {
+                update_option('uabg_pb_domain_lock', $fp, false);
+            } elseif (!in_array($bound, $fingerprints, true)) {
                 $valid = false;
                 $status = 'domain_mismatch';
             }
