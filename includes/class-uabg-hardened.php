@@ -1,7 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 
-if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.5');
+if (!defined('UABG_VERSION')) define('UABG_VERSION', '3.5.6');
 if (!defined('UABG_FILE')) define('UABG_FILE', dirname(__DIR__) . '/ua-backdoor-guard.php');
 if (!defined('UABG_DIR')) define('UABG_DIR', trailingslashit(dirname(__DIR__)));
 if (!defined('UABG_PAYBOX_API')) define('UABG_PAYBOX_API', 'https://uaserver.pp.ua/wp-json/upb/v1');
