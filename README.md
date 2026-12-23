@@ -1,6 +1,6 @@
 # UA Backdoor Guard for WordPress
 
-**Current version: 3.5.5**
+**Current version: 3.5.6**
 
 UA Backdoor Guard protects WordPress installations with a full security audit, quarantine and restore tools, active request defense, a hardened WAF and a visual self-test.
 
