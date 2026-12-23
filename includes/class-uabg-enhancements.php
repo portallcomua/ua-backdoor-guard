@@ -9,7 +9,6 @@ final class UABG_Enhancements {
         add_filter('map_meta_cap', array(__CLASS__, 'restrict_file_editor'), 10, 3);
         add_filter('xmlrpc_enabled', array(__CLASS__, 'xmlrpc_setting'));
         add_action('admin_init', array(__CLASS__, 'protect_uploads'), 1);
-        add_action('init', array(__CLASS__, 'waf'), 1);
         add_action('admin_post_uabge_restore', array(__CLASS__, 'restore'));
         add_action('admin_post_uabge_delete', array(__CLASS__, 'delete_quarantined'));
         add_action('admin_post_uabge_save', array(__CLASS__, 'save_settings'));
