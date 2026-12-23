@@ -46,14 +46,15 @@ final class UABG_PayBox
 
     public static function status(bool $force = false): array
     {
-        $cache = get_option('uabg_pb_status', []);
-        $checked = (int) ($cache['checked'] ?? 0);
-        if (!$force && is_array($cache) && $checked > 0 && (time() - $checked) < 6 * HOUR_IN_SECONDS) {
-            return $cache;
-        }
         $email = sanitize_email((string) get_option('admin_email'));
         $rawDomain = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
         $domain = preg_replace('/^www\\./i', '', $rawDomain);
+        $cache = get_option('uabg_pb_status', []);
+        $checked = (int) ($cache['checked'] ?? 0);
+        $cacheDomain = preg_replace('/^www\\./i', '', strtolower((string) ($cache['domain'] ?? '')));
+        if (!$force && is_array($cache) && $cacheDomain === $domain && $checked > 0 && (time() - $checked) < 6 * HOUR_IN_SECONDS) {
+            return $cache;
+        }
         $r = wp_remote_post(UABG_PAYBOX_API . '/license/status', [
             'timeout' => 8,
             'headers' => ['Accept' => 'application/json'],
@@ -83,7 +84,7 @@ final class UABG_PayBox
                 $status = 'domain_mismatch';
             }
         }
-        $res = ['valid' => $valid, 'status' => $status, 'checked' => time()];
+        $res = ['valid' => $valid, 'status' => $status, 'domain' => $domain, 'environment' => $env, 'checked' => time()];
         update_option('uabg_pb_status', $res, false);
         return $res;
     }
